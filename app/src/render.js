@@ -21,6 +21,7 @@ import { priceLabel } from './purchases.js';
 import { isNative } from './native.js';
 import { APP } from './config.js';
 import { numLine } from './numline.js';
+import { craveFieldHeading } from './checkin.js';
 
 const $app = () => document.getElementById('app');
 
@@ -769,7 +770,7 @@ function journalToday(t, streak, moods) {
   const tip = wk.top ? triggerById(wk.top[0]) : null;
   return `${streak ? `<div class="small">רצף צ׳ק-אין: <b style="color:var(--c-ink)">${streak}</b> ${streak === 1 ? 'יום' : 'ימים'}</div>` : ''}
     <div style="padding:12px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:16px">איך עבר היום</div><div class="mds" id="moods">${moods}</div>
-      <div class="sl" style="margin-top:16px"><div style="display:flex;justify-content:space-between"><span class="eyebrow">עוצמת החשק היום</span><span id="craveV" style="font:600 14px/1 var(--f-text)">${crave} מתוך 10</span></div>${daySnap('crave', crave)}</div>
+      <div class="sl" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="eyebrow">${esc(craveFieldHeading())}</span><span id="craveV" style="font:600 14px/1 var(--f-text)">${crave} מתוך 10</span></div>${daySnap('crave', crave, craveFieldHeading())}</div>
       <div style="display:flex;gap:10px;margin-top:14px"><input class="input" id="cnote" placeholder="מילה על היום (לא חובה)" value="${esc(today?.note || '')}"><button class="btn primary" data-act="checkin" style="height:48px;padding:0 18px">שמירה</button></div>
     </div>
     <button class="row" data-act="win"><div class="ib">${icon('wave', 19)}</div><div class="t">חשק עבר עכשיו<small>נגיעה אחת. אפשר לדייק אחר כך</small></div>${icon('chevron', 16, 'var(--c-ink-3)')}</button>
@@ -1292,14 +1293,14 @@ function goalBar(ratio) {
   return `<span class="goalbar${seed ? ' seed' : ''}" aria-hidden="true"><b style="width:${width}%"></b></span>`;
 }
 
-function daySnap(id, value) {
+function daySnap(id, value, label = 'עוצמת החשק') {
   const v = Math.min(10, Math.max(1, Math.round(+value || 1)));
   const opts = Array.from({ length: 10 }, (_, i) => {
     const n = i + 1;
     const on = n === v;
     return `<button type="button" data-act="crave-n" data-v="${n}" role="radio" aria-checked="${on ? 'true' : 'false'}" class="${on ? 'on' : ''}" aria-label="${n} מתוך 10" data-numline="chip" data-axis="self"><span data-part="int">${n}</span></button>`;
   }).join('');
-  return `<div class="crave-row" dir="rtl" role="radiogroup" aria-label="עוצמת החשק" data-snap="${id}" data-value="${v}">${opts}</div>`;
+  return `<div class="crave-row" dir="rtl" role="radiogroup" aria-label="${esc(label)}" data-snap="${id}" data-value="${v}">${opts}</div>`;
 }
 
 const KCOL = { in: 'var(--c-hill)', hold: 'var(--c-apricot)', out: 'var(--c-sage)', empty: 'var(--c-clay)' };

@@ -1,7 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { ACH, syncUnlocks } from './achievements.js';
 import { adsAllowed, syncBanner } from './ads.js';
-import { DAY, HOUR, MIN, ils, localInputValue, ppcOf, uid } from './calc.js';
+import { DAY, HOUR, MIN, checkinStreak, ils, localInputValue, ppcOf, uid } from './calc.js';
+import { checkinTapToast } from './checkin.js';
 import { KINDS, LIMITS, PRESETS, cloneBreath, currentBreath, phaseAt, problems, toRunner } from './breath.js';
 import { HEALTH } from './health.js';
 import { applyCheckin, applySlip, applyWin, blank, deleteSlip, migrate, parseBackup, updateSlip } from './model.js';
@@ -794,11 +795,13 @@ const actions = {
   },
   'checkin-tap'(el) {
     ui.checkinMood = +el.dataset.m;
-    applyCheckin(st, { now: now(), mood: ui.checkinMood, crave: 0, note: '' });
+    const t = now();
+    applyCheckin(st, { now: t, mood: ui.checkinMood, crave: 0, note: '' });
+    const streak = checkinStreak(st, t);
     const fresh = syncUnlocks(st, now());
     collectUnlocks(fresh);
     ui.overlay = null;
-    persist().then(() => { toast(`נשמר. רצף של ${st.checkins.length ? '' : ''}${document.querySelector('.small') ? '' : ''}`); showUnlock(); });
+    persist().then(() => { toast(checkinTapToast(streak)); showUnlock(); });
   },
   'why-ok'() { st.seenJournalWhy = true; persist(); },
   theme(el) {
