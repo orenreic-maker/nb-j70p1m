@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { ACH, syncUnlocks } from './achievements.js';
 import { adsAllowed, syncBanner } from './ads.js';
-import { DAY, HOUR, MIN, checkinStreak, ils, localInputValue, ppcOf, uid } from './calc.js';
+import { DAY, HOUR, MIN, checkinStreak, localInputValue, ppcOf, uid } from './calc.js';
 import { checkinTapToast } from './checkin.js';
 import { KINDS, LIMITS, PRESETS, cloneBreath, currentBreath, phaseAt, problems, toRunner } from './breath.js';
 import { HEALTH } from './health.js';
@@ -10,10 +10,10 @@ import { applyStatusBar, haptic, hideSplash, isNative, onNotificationOpen, openL
 import { buyRemoveAds, restoreRemoveAds } from './purchases.js';
 import { livePatch, render, theme } from './render.js';
 import { drawCard } from './sharecard.js';
+import { activeLineIndex, nextLineIndex, smokeFreeDays } from './share-lines.js';
 import { canPersist, load, now, save, st, useMemory } from './store.js';
 import { demoState } from './demo.js';
 import { bump, ui } from './ui-state.js';
-import { weekStats } from './insights.js';
 import { applyProduct, pouchVariant } from './prices.js';
 import { checkText } from './filter.js';
 import { applyDateInput, captureOnboard, habitDraft, obProblems, openCpdInput, pickBrand, refreshBrandList } from './onboard-view.js';
@@ -378,22 +378,40 @@ async function exportBackup() {
   toast('הגיבוי ירד למכשיר');
 }
 
-async function shareCanvas(extra = {}) {
-  const canvas = await drawCard(st, now(), { shape: ui.shareShape, money: ui.shareMoney, dots: ui.shareDots, ...extra });
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function shareCanvas(opts = {}) {
+  let canvas;
+  try {
+    canvas = await drawCard(st, now(), {
+      style: ui.shareStyle,
+      showMoney: ui.shareMoney,
+      showDays: ui.shareDays,
+      shareLine: ui.shareLine,
+      shareLineDay: ui.shareLineDay,
+    });
+  } catch {
+    toast('לא הצלחנו להכין את התמונה');
+    return;
+  }
   const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  if (!blob) { toast('לא הצלחנו להכין את התמונה'); return; }
   const file = new File([blob], 'breathanew.png', { type: 'image/png' });
   if (isNative()) {
     try {
-      const buf = await blob.arrayBuffer();
-      let binary = '';
-      const bytes = new Uint8Array(buf);
-      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-      const uri = await writeCacheFile('breathanew-share.png', btoa(binary), 'base64');
+      const uri = await writeCacheFile('breathanew-share.png', await blobToBase64(blob), 'base64');
       await sharePayload({ title: 'BreathAnew', text: 'בלי שם ובלי תאריך.', url: uri, file: uri });
       return;
     } catch { /* download */ }
   }
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (!opts.save && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: 'BreathAnew' }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
@@ -401,15 +419,6 @@ async function shareCanvas(extra = {}) {
   a.download = 'breathanew.png';
   a.click();
   toast('התמונה ירדה');
-}
-
-async function paintCard() {
-  const canvas = document.getElementById('card');
-  if (!canvas) return;
-  const drawn = await drawCard(st, now(), { shape: ui.shareShape, money: ui.shareMoney, dots: ui.shareDots });
-  const g = canvas.getContext('2d');
-  canvas.width = drawn.width; canvas.height = drawn.height;
-  g.drawImage(drawn, 0, 0);
 }
 
 function scheduleNotes() {
@@ -457,7 +466,7 @@ function registerPreviewWorker() {
 }
 
 function applyShot(shot) {
-  const demoShots = new Set(['home', 'homeclean', 'sos', 'health', 'badges', 'pocket', 'stats', 'journal', 'history', 'settings', 'settings2', 'share', 'week', 'slip', 'slipdone', 'slips', 'slipedit', 'slipdel', 'insight', 'bsos', 'bpick', 'bedit', 'bedit2', 'bmenu', 'checkin', 'unlock', 'privacy', 'aboutinfo']);
+  const demoShots = new Set(['home', 'homeclean', 'sos', 'health', 'badges', 'pocket', 'stats', 'journal', 'history', 'settings', 'settings2', 'share', 'card', 'week', 'slip', 'slipdone', 'slips', 'slipedit', 'slipdel', 'insight', 'bsos', 'bpick', 'bedit', 'bedit2', 'bmenu', 'checkin', 'unlock', 'privacy', 'aboutinfo']);
   if (demoShots.has(shot)) {
     useMemory(demoState());
     syncUnlocks(st, now());
@@ -495,7 +504,7 @@ function applyShot(shot) {
   if (shot === 'settings2') { ui.route = 'settings'; ui.scroll = 640; }
   if (shot === 'privacy') { ui.route = 'privacy'; ui.legalFrom = 'settings'; }
   if (shot === 'aboutinfo') { ui.route = 'about'; ui.legalFrom = 'settings'; }
-  if (shot === 'share') ui.route = 'share';
+  if (shot === 'share' || shot === 'card') ui.route = shot;
   if (shot === 'week') ui.route = 'week';
   if (shot === 'slip' || shot === 'slipedit' || shot === 'slipdel') {
     ui.route = shot === 'slip' ? 'home' : 'journal';
@@ -519,7 +528,6 @@ const actions = {
     ui.unlock = null;
     ui.cheer = null;
     render();
-    if (ui.route === 'share') paintCard();
     syncBanner(st, ui.route, now());
   },
   horizon(el) {
@@ -887,17 +895,22 @@ const actions = {
     if (res.ok) { st.settings.adsRemoved = true; await persist(); toast('הרכישה נשמרה במכשיר'); }
     else toast('חשבון החנות עוד לא מחובר. אפשר לנסות שוב אחרי החיבור.');
   },
-  shape(el) { ui.shareShape = el.dataset.shape; render(); paintCard(); },
+  sharestyle(el) { ui.shareStyle = el.dataset.style; render(); },
   sharetoggle(el) {
-    ui[el.dataset.key] = !ui[el.dataset.key];
-    el.querySelector('.tg')?.classList.toggle('on', !!ui[el.dataset.key]);
-    paintCard();
+    const key = el.dataset.key;
+    if (key !== 'shareMoney' && key !== 'shareDays') return;
+    ui[key] = !ui[key];
+    render();
+  },
+  'line-next'() {
+    const days = smokeFreeDays(st, now());
+    ui.shareLine = nextLineIndex(days, activeLineIndex(days, ui.shareLine, ui.shareLineDay));
+    ui.shareLineDay = days;
+    render();
   },
   'share-go'() { shareCanvas(); },
-  'week-share'() {
-    const w = weekStats(st, now());
-    shareCanvas({ caption: `${w.beaten} גלים השבוע · ${ils(w.saved, 0)}` });
-  },
+  'share-save'() { shareCanvas({ save: true }); },
+  'week-share'() { shareCanvas(); },
   'ob-back'() { captureOnboard(); ui.obStep = Math.max(0, ui.obStep - 1); render(); },
   'ob-skip'() { captureOnboard(); if (ui.obStep === 5) finishOnboarding(); },
   'ob-next'(el) {
@@ -1164,6 +1177,15 @@ async function boot() {
     st.settings.goalPrice = Math.max(0, parseFloat(q.get('goal')) || 0);
     if (q.get('goalName')) st.settings.goalName = q.get('goalName');
   }
+  if (shot === 'share' || shot === 'card') {
+    if (q.get('style')) ui.shareStyle = q.get('style');
+    if (q.get('showMoney') === '0') ui.shareMoney = false;
+    if (q.get('showDays') === '0') ui.shareDays = false;
+    if (q.get('line') != null && q.get('line') !== '') {
+      ui.shareLine = parseInt(q.get('line'), 10);
+      ui.shareLineDay = Math.max(0, parseInt(q.get('days') || '0', 10) || 0);
+    }
+  }
   if (shot && q.get('sat')) document.documentElement.style.setProperty('--sat', `${parseInt(q.get('sat'), 10) || 0}px`);
   else if (!shot && !st.onboarded) { ui.route = 'onboard'; ui.obStep = 0; }
   render();
@@ -1191,7 +1213,7 @@ async function boot() {
   }
   if (ui.route === 'sos' && (shot === 'sos' || shot === 'bsos' || shot === 'bpick')) {
     /* static frame for screenshots; don't start the timer loop over the painted phase */
-  } else if (ui.route === 'share') paintCard();
+  }
   scheduleNotes();
   setInterval(tick, 1000);
 }

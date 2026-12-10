@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/src/styles/tokens.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#F6EFE3}
+body{font-family:Fredoka,sans-serif;color:#2F3A2B;font-variant-numeric:tabular-nums lining-nums}
+.card{position:relative;width:1080px;height:1920px;overflow:hidden;background:#F6EFE3}
+.grain{position:absolute;inset:0;z-index:90;pointer-events:none;opacity:.32;mix-blend-mode:multiply}
+.ly{position:absolute;display:block}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.sh{font-weight:500;font-size:.56em;color:#6F7468}
+/* footer brand */
+.brand{position:absolute;left:0;right:0;bottom:250px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:14px}
+.brand .row{display:flex;align-items:center;gap:16px;direction:ltr}
+.brand img{width:62px;height:62px;border-radius:16px;box-shadow:0 2px 8px rgba(47,58,43,.18)}
+.brand .wm{font:600 40px/1 Fredoka;letter-spacing:-.5px;color:#2F3A2B}
+.brand .hint{font:400 27px/1.2 Fredoka;color:#6F7468}
+.brand .hint b{font-weight:500;color:#2F3A2B}
+/* daily line */
+.line{font:500 58px/1.32 Fredoka;color:#2F3A2B;text-align:center;text-wrap:balance}
+.eyebrow{font:500 28px/1 Fredoka;letter-spacing:.06em;color:#6E8768;text-align:center}
+.stat .n{font:600 96px/1 Fredoka;letter-spacing:-1px}
+.stat .k{font:400 30px/1.2 Fredoka;color:#6F7468;margin-top:12px}
+.medal{position:absolute;z-index:30;display:flex;flex-direction:column;align-items:center}
+.medal .chip{margin-top:-30px;background:#C4623F;color:#FFF6EC;font:600 34px/1 Fredoka;padding:16px 34px 18px;border-radius:999px;box-shadow:0 4px 0 rgba(122,52,30,.25)}
+</style></head>
+<body><div class="card" id="card"></div>
+<svg width="0" height="0" style="position:absolute"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .28  0 0 0 .55 0"/></filter></svg>
+<script type="module">
+import { SCENES, CANVAS } from '/src/scene-data.js';
+const q = new URLSearchParams(location.search);
+const C = q.get('c') || 'A', D = +(q.get('d') || 20), showMoney = q.get('m') !== '0', showDays = q.get('days') !== '0';
+const LI = q.get('l');
+const LINES = ["היום לא עישנתי. זה כל הסיפור, וזה מספיק.", "החשק בא, החשק הלך. ואני עדיין כאן.", "לא צריך לנצח את כל החיים. רק את היום.", "הבוקר הקפה הריח פשוט כמו קפה.", "פעם ספרתי סיגריות. היום סופרים ימים.", "עוד יום שהריאות קיבלו חופש.", "הגוף שם לב לכל יום כזה, גם כשאני לא.", "גל של חשק נמשך כמה דקות. היום הוא עבר.", "יש דברים שמשתנים לאט. הנשימה היא אחד מהם.", "המדרגות לקומה השלישית כבר פחות מפחידות.", "הכסף נשאר בכיס, והבוקר נשאר שלי.", "גם הימים הקשים נספרו. במיוחד הם.", "אפשר להתגעגע, ועדיין לא לחזור.", "יום ועוד יום. ככה זה נבנה.", "השקט שאחרי החשק נעים יותר ממה שחשבתי.", "קמתי בבוקר בלי לחפש מצית.", "זה לא חייב להיות מושלם. רק להמשיך.", "עשיתי היום טובה קטנה לעצמי של עוד עשר שנים.", "הריח של הגשם חזר אליי.", "מי שעובר את זה איתי, ממשיכים ביחד."];
+const raw = LINES[LI != null ? +LI : D % LINES.length];
+const line = raw.replace(/([.,]) /, '$1<br>');
+const MIL = { 1: 'יום ראשון', 3: '3 ימים', 7: 'שבוע', 14: 'שבועיים', 30: 'חודש', 100: '100 ימים', 182: 'חצי שנה', 365: 'שנה' };
+const NEXT = [1, 3, 7, 14, 30, 100, 182, 365];
+const mil = MIL[D];
+const perDay = 38, money = D * perDay, cigs = D * 20;
+const fmt = (n) => n.toLocaleString('en-US');
+const ILS = (n, cls = '') => `<span class="num ${cls}">${fmt(n)} <span class="sh">₪</span></span>`;
+const stageFor = (d) => d <= 2 ? 'haze' : d <= 13 ? 'first-light' : d <= 59 ? 'clearing' : d <= 179 ? 'blooming' : 'full-bloom';
+const card = document.getElementById('card');
+const brand = `<div class="brand"><div class="row"><img src="/art/icon/app-icon-1024.png" alt=""><span class="wm">BreathAnew</span></div><div class="hint">אפליקציה לגמילה מעישון · <b>App Store</b> ו־<b>Google Play</b></div></div>`;
+const grain = `<svg class="grain" width="1080" height="1920"><rect width="1080" height="1920" filter="url(#g)"/></svg>`;
+
+function scene(W, top, opts = {}) {
+  const id = stageFor(D); const k = W / CANVAS.w; const H = CANVAS.h * k;
+  let layers = SCENES[id].filter((l) => !(opts.omit || []).includes(l.role));
+  // day-specific: birds rotate with the weekday, sun climbs a little each day of the stage
+  const birds = layers.filter((l) => l.role === 'bird'); const keep = (D % 3) + 1;
+  layers = layers.filter((l) => l.role !== 'bird' || birds.indexOf(l) < keep);
+  const extra = [];
+  if (mil) { const fb = SCENES['full-bloom']; extra.push(...fb.filter((l) => l.role === 'flowers-fg' || l.role === 'butterfly').slice(0, 4)); }
+  return `<div style="position:absolute;left:0;top:${top}px;width:${W}px;height:${H}px">${[...layers, ...extra].map((l) => {
+    const w = l.w || CANVAS.w, h = l.h || CANVAS.h; let y = l.y;
+    if (l.role === 'sun' || l.role === 'sun-glow') y -= (D % 14) * 4;
+    return `<img class="ly" src="/art/${l.file}" style="left:${l.x * k}px;top:${y * k}px;width:${w * k}px;height:${h * k}px;opacity:${l.opacity};z-index:${l.z}">`;
+  }).join('')}</div>`;
+}
+function medal(x, y, size) {
+  return `<div class="medal" style="left:${x - size / 2}px;top:${y}px;width:${size}px"><img src="/art/spots/spot-medal.webp" style="width:${size}px;height:${size}px"><div class="chip">${mil}</div></div>`;
+}
+function leafPath(cx, cy, ang, len, wid) {
+  return `<g transform="translate(${cx} ${cy}) rotate(${ang})"><path d="M0 0 C ${wid} ${-len * .3}, ${wid * .9} ${-len * .75}, 0 ${-len} C ${-wid * .9} ${-len * .75}, ${-wid} ${-len * .3}, 0 0 Z"/><path d="M0 -4 L0 ${-len * .82}" stroke="rgba(255,255,255,.35)" stroke-width="3" fill="none"/></g>`;
+}
+
+if (C === 'A') {
+  const fadeTop = 980;
+  card.innerHTML = `
+    <div style="position:absolute;inset:0 0 auto 0;height:1060px;-webkit-mask-image:linear-gradient(#000 0,#000 800px,transparent 1040px)">${scene(1080, -170)}</div>
+    ${mil ? medal(540, 520, 300) : ''}
+    <div style="position:absolute;left:0;right:0;top:${showDays ? 880 : 1000}px;z-index:10;text-align:center">
+      ${showDays ? `<div style="font:600 250px/.9 Fredoka;letter-spacing:-6px">${D}</div>
+      <div style="font:500 42px/1.2 Fredoka;margin-top:10px;color:#4A5545">ימים בלי סיגריה</div>` : ''}
+      <div class="line" style="margin:${showDays ? 60 : 0}px auto 0;max-width:900px;font-size:56px">${line}</div>
+      ${showMoney ? `<div style="margin:50px auto 0;display:inline-flex;align-items:center;gap:22px;padding:20px 44px;border-radius:999px;background:rgba(110,135,104,.12)"><span style="font:600 56px/1 Fredoka">${ILS(money)}</span><span style="font:400 32px/1 Fredoka;color:#6F7468">נשארו בכיס</span></div>` : ''}
+    </div>
+    ${brand}${grain}`;
+}
+
+if (C === 'B') {
+  const total = mil ? D : (NEXT.find((n) => n > D) || D);
+  const cx = 540, cy = 915, R = 300;
+  let leaves = '';
+  for (let i = 0; i < total; i++) {
+    const a = -90 - (i / total) * 360; // start at top, go counter-clockwise visually = right-to-left in RTL
+    const rad = a * Math.PI / 180; const x = cx + R * Math.cos(rad), y = cy + R * Math.sin(rad);
+    const done = i < D, today = i === D - 1;
+    const name = today ? 'apricot' : done ? ['hill', 'sage', 'mid'][i % 3] : 'paper';
+    const tilt = a + 90 - 52 + (i % 2 ? 6 : -6);
+    const h = done ? 96 : 78, w = h * 210 / 366;
+    leaves += `<img src="/mock/leaf-${name}.png" style="position:absolute;left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h}px;transform:rotate(${tilt}deg);transform-origin:50% 100%;${done ? 'filter:drop-shadow(0 4px 3px rgba(47,58,43,.25))' : 'opacity:.9'}">`;
+  }
+  const left = total - D;
+  card.innerHTML = `
+    <div style="position:absolute;inset:0;background:linear-gradient(#EFE3CC 0,#F6EFE3 46%)"></div>
+    
+    <div class="eyebrow" style="position:absolute;left:0;right:0;top:260px">${mil ? 'יום של ציון דרך' : 'הזר של היום'}</div>
+    <div class="line" style="position:absolute;left:110px;right:110px;top:320px">${line}</div>
+    <svg width="1080" height="1920" style="position:absolute;inset:0;z-index:4"><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#D9CBB2" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round"/></svg>
+    <div style="position:absolute;inset:0;z-index:5">${leaves}</div>
+    <div style="position:absolute;left:0;right:0;top:${cy - 150}px;z-index:6;text-align:center">
+      ${mil ? `<img src="/art/spots/spot-medal.webp" style="width:170px;height:170px;margin:-60px auto 0;display:block">` : `<img src="/art/spots/spot-sprout.webp" style="width:120px;height:120px;margin:-30px auto 0;display:block">`}
+      ${showDays ? `<div style="font:600 200px/.9 Fredoka;letter-spacing:-5px;margin-top:${mil ? -10 : 0}px">${D}</div><div style="font:500 40px/1.2 Fredoka;margin-top:10px">ימים בלי סיגריה</div>` : ''}
+    </div>
+    <div style="position:absolute;left:0;right:0;top:${cy + R + 110}px;z-index:6;text-align:center">
+      <div style="font:500 34px/1.3 Fredoka;color:${mil ? '#C4623F' : '#6F7468'}">${mil ? `${mil}. כל העלים במקום.` : `כל עלה הוא יום · עוד ${left} עלים ל${MIL[total]}`}</div>
+      ${showMoney ? `<div style="margin-top:26px;font:600 64px/1 Fredoka">${ILS(money)} <span style="font:400 32px/1 Fredoka;color:#6F7468">נשארו בכיס</span></div>` : ''}
+    </div>
+    ${brand}${grain}`;
+}
+
+if (C === 'C') {
+  const SP = ['sprout', 'breath', 'moon', 'heart', 'goal', 'jar', 'lungs'];
+  const sp = mil ? 'medal' : SP[D % SP.length];
+  card.innerHTML = `
+    <div style="position:absolute;inset:0;background:radial-gradient(900px 700px at 50% 30%,#FBF3E4 0,#F3E8D5 70%)"></div>
+    <div style="position:absolute;left:0;right:0;top:250px;text-align:center"><div class="eyebrow">${showDays ? `יום ${D}` : 'המשפט של היום'}</div></div>
+    <div style="position:absolute;left:0;right:0;top:330px;display:flex;justify-content:center"><img src="/art/spots/spot-${sp}.webp" style="width:${mil ? 400 : 440}px;height:${mil ? 400 : 440}px"></div>
+    ${mil ? `<div style="position:absolute;left:0;right:0;top:720px;display:flex;justify-content:center"><div class="medal" style="position:static"><div class="chip" style="margin:0">${mil} בלי עישון</div></div></div>` : ''}
+    <div style="position:absolute;left:120px;right:120px;top:${mil ? 830 : 820}px;text-align:center">
+      <div style="font:600 80px/1.25 Fredoka;text-wrap:balance">${line}</div>
+    </div>
+    <div style="position:absolute;left:110px;right:110px;top:1300px;display:flex;justify-content:center;border-top:2px solid #E4D8C4;padding-top:46px">
+      ${showDays ? `<div class="stat" style="flex:1;text-align:center"><div class="n">${D}</div><div class="k">ימים בלי סיגריה</div></div>` : ''}
+      ${showDays && showMoney ? `<div style="width:2px;background:#E4D8C4;margin:6px 0"></div>` : ''}
+      ${showMoney ? `<div class="stat" style="flex:1;text-align:center"><div class="n">${ILS(money)}</div><div class="k">נשארו בכיס</div></div>` : ''}
+    </div>
+    ${brand}${grain}`;
+}
+document.fonts.ready.then(() => { document.body.dataset.ready = 1; });
+</script></body></html>

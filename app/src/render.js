@@ -22,6 +22,8 @@ import { isNative } from './native.js';
 import { APP } from './config.js';
 import { numLine } from './numline.js';
 import { craveFieldHeading } from './checkin.js';
+import { cardFromUi, shareCardHtml } from './sharecard.js';
+import { STYLE_NAME, STYLES, lineText, milestoneLabel } from './share-lines.js';
 
 const $app = () => document.getElementById('app');
 
@@ -291,6 +293,7 @@ function view() {
     case 'privacy': return privacyScreen();
     case 'about': return aboutScreen();
     case 'share': return share();
+    case 'card': return shareCardHtml(cardFromUi(st, now(), ui));
     case 'week': return week();
     case 'slipdone': return slipDone();
     case 'breathedit': return `${breathEditor()}${breathMenu()}${breathDelete()}${toast()}`;
@@ -942,13 +945,25 @@ function stoggle(key, title, hint, on) {
 }
 
 function share() {
-  return `<div class="screen"><div class="appbar"><div style="display:flex;align-items:center;gap:10px"><button class="iconbtn" data-act="back" aria-label="סגירה">${icon('close', 16)}</button><div class="ttl">שיתוף</div></div>${spot('share', 22)}
-    <div class="seg"><button data-act="shape" data-shape="story" class="${ui.shareShape === 'story' ? 'on' : ''}">סטורי</button><button data-act="shape" data-shape="square" class="${ui.shareShape === 'square' ? 'on' : ''}">ריבוע</button></div></div>
-    <div class="share-prev ${ui.shareShape === 'square' ? 'sq' : ''}"><canvas id="card"></canvas></div>
-    <div class="pad"><button class="row" data-act="sharetoggle" data-key="shareMoney"><div class="t">להציג סכום חיסכון</div><div class="tg ${ui.shareMoney ? 'on' : ''}"></div></button>
-      <button class="row" data-act="sharetoggle" data-key="shareDots"><div class="t">רשת הנקודות<small>כל נקודה היא סיגריה שלא נדלקה</small></div><div class="tg ${ui.shareDots ? 'on' : ''}"></div></button>
-      <p class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">${icon('lock', 16, 'var(--c-ink-3)')}בלי שם ובלי תאריך. רק המספרים.</p>
-      <button class="btn primary" data-act="share-go" style="width:100%;margin-top:16px">${icon('share', 18)}שיתוף התמונה</button></div></div>`;
+  const model = cardFromUi(st, now(), ui);
+  const mil = milestoneLabel(model.days);
+  const sub = mil ? `יום ${model.days} · ציון דרך: ${mil}` : `יום ${model.days} · מחר מחכה כאן משפט חדש`;
+  const i = Math.max(0, STYLES.indexOf(model.style));
+  const prev = STYLES[(i + 2) % 3];
+  const next = STYLES[(i + 1) % 3];
+  const frame = (style, w, x, y, side) => {
+    const k = w / 1080;
+    const h = Math.round((w * 16) / 9);
+    return `<div class="sx-w${side ? ' side' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="sx-scale" style="transform:scale(${k})">${shareCardHtml({ ...model, style })}</div></div>`;
+  };
+  const shuffle = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h3.2c2.3 0 3.6 1 4.8 3l2 3.6c1.2 2 2.5 3 4.8 3h2.2"/><path d="M3.5 17h3.2c1.3 0 2.3-.4 3.1-1.1"/><path d="M14.4 8.1c.8-.7 1.8-1.1 3.1-1.1h2.2"/><path d="M17.5 4.8 19.7 7l-2.2 2.2"/><path d="M17.5 14.8l2.2 2.2-2.2 2.2"/></svg>`;
+  return `<div class="screen sx"><div class="sx-bar"><div class="sx-ttlw"><button class="iconbtn" data-act="back" aria-label="סגירה">${icon('close', 16)}</button><div><div class="sx-ttl">הכרטיס של היום</div><div class="sx-sub">${esc(sub)}</div></div></div></div>
+    <div class="sx-car">${frame(prev, 180, 350, 54, true)}${frame(next, 180, -140, 54, true)}${frame(model.style, 240, 75, 0, false)}</div>
+    <div class="sx-styles">${STYLES.map((c) => `<button data-act="sharestyle" data-style="${c}" class="${c === model.style ? 'on' : ''}" aria-pressed="${c === model.style}">${STYLE_NAME[c]}</button>`).join('')}</div>
+    <div class="sx-lineb"><div class="sx-tx"><div class="sx-k">המשפט של היום</div><div class="sx-q">${esc(lineText(model.days, model.line))}</div></div><button class="sx-shuf" data-act="line-next">${shuffle}משפט אחר</button></div>
+    <div class="sx-opts"><button class="sx-opt" data-act="sharetoggle" data-key="shareDays" aria-pressed="${model.showDays}">ימים<span class="tg ${model.showDays ? 'on' : ''}"></span></button><button class="sx-opt" data-act="sharetoggle" data-key="shareMoney" aria-pressed="${model.showMoney}">כסף<span class="tg ${model.showMoney ? 'on' : ''}"></span></button></div>
+    <div class="sx-acts"><button class="btn primary" data-act="share-go" style="flex:1.5">${icon('share', 18)}שיתוף לסטורי</button><button class="btn ghost" data-act="share-save" style="flex:1">${icon('export', 18)}שמירה</button></div>
+    <div class="sx-priv">${icon('lock', 13)}בלי שם ובלי תאריך. רק מה שבחרת להציג.</div>${toast()}</div>`;
 }
 
 function week() {
