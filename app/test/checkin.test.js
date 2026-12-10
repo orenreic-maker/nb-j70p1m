@@ -12,13 +12,18 @@ test('a mood tap from the check-in names the real streak', () => {
   const streak = checkinStreak(st, evening);
   assert.equal(st.checkins.length, 2);
   assert.equal(streak, 1);
-  assert.equal(checkinTapToast(streak), 'נשמר ✓ · רצף 1 ימים');
+  assert.equal(checkinTapToast(streak), 'נשמר ✓ · רצף של יום אחד');
   assert.notEqual(checkinTapToast(st.checkins.length), checkinTapToast(streak));
 
   applyCheckin(st, { now: evening - DAY, mood: 3, crave: 4, note: '' });
   assert.equal(checkinStreak(st, evening), 2);
-  assert.equal(checkinTapToast(2), 'נשמר ✓ · רצף 2 ימים');
+  assert.equal(checkinTapToast(checkinStreak(st, evening)), 'נשמר ✓ · רצף 2 ימים');
   assert.equal(checkinTapToast(14), 'נשמר ✓ · רצף 14 ימים');
+});
+
+test('one day uses the singular toast and two days keep the count', () => {
+  assert.equal(checkinTapToast(1), 'נשמר ✓ · רצף של יום אחד');
+  assert.equal(checkinTapToast(2), 'נשמר ✓ · רצף 2 ימים');
 });
 
 test('the journal craving slider is optional and updates the same day', () => {

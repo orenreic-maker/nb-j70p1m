@@ -1,6 +1,7 @@
-/** Toast after a mood tap on the evening check-in. The number is the current streak. */
+/** Toast after a mood tap on the evening check-in. One day is singular; two or more keep the count. */
 export function checkinTapToast(streak) {
   const n = Math.max(0, Math.floor(Number(streak) || 0));
+  if (n === 1) return 'נשמר ✓ · רצף של יום אחד';
   return `נשמר ✓ · רצף ${n} ימים`;
 }
 
