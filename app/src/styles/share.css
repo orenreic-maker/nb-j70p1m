@@ -20,5 +20,5 @@
 .sx-opt{flex:1;display:flex;align-items:center;justify-content:space-between;height:44px;padding-block:0;padding-inline:14px 8px;border-radius:14px;border:1.5px solid var(--c-line);font:500 14px/1 var(--f-text);color:var(--c-ink);background:transparent}
 .sx-opt .tg{transform:scale(.82)}
 .sx-acts{display:flex;align-items:center;gap:10px;margin:18px var(--gutter) 0}
-.sx-acts .btn{height:52px;min-height:0;flex-direction:row;padding:0 16px;gap:8px}
+.sx-acts .btn{height:52px;min-height:0;flex-direction:row;padding:0 16px;gap:8px;font:500 13.5px/1 var(--f-text)}
 .sx-priv{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom));font:400 12px/1.3 var(--f-text);color:var(--c-ink-3)}

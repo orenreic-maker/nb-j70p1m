@@ -8,6 +8,7 @@ const rules = [
   { re: /margin-(left|right)/, why: 'use margin-inline' },
   { re: /padding-(left|right)/, why: 'use padding-inline' },
   { re: /direction:\s*ltr/, why: 'only .num-ltr may set direction' },
+  { re: /\d₪|₪\d/, why: 'put a space between a digit and ₪', shekel: true },
 ];
 
 function walk(dir) {
@@ -21,8 +22,9 @@ function walk(dir) {
 function scan(file) {
   const lines = readFileSync(file, 'utf8').split('\n');
   lines.forEach((line, i) => {
-    if (line.includes('.num-ltr') || line.includes('bdi')) return;
+    const skipDir = line.includes('.num-ltr') || line.includes('bdi');
     for (const rule of rules) {
+      if (!rule.shekel && skipDir) continue;
       if (rule.re.test(line)) bad.push(`${path.relative(root, file)}:${i + 1} ${rule.why}: ${line.trim()}`);
     }
   });
