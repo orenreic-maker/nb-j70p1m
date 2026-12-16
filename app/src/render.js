@@ -989,10 +989,10 @@ function week() {
   const w = weekStats(st, now());
   const tip = w.top ? triggerById(w.top[0]) : null;
   return `<div class="screen"><div class="appbar"><button class="iconbtn" data-act="back" aria-label="חזרה">${icon('chevron', 16)}</button><div class="ttl">השבוע שלך</div></div>
-    <div class="pad"><div class="sum"><div class="eyebrow">כרטיס שאפשר לשתף</div><div class="h2" style="font-size:18px;margin-top:8px">השבוע שלך</div>
+    <div class="pad"><div class="sum"><div class="eyebrow">כרטיס שאפשר לשתף</div>
       ${weekCopy(w)}
       <p class="lead" style="margin-top:8px">${esc(w.trend)}</p>
-      ${tip ? `<p class="small" style="margin-top:10px">${esc(tip.label)}: ${esc(tip.tip)}</p>` : ''}</div>
+      ${tip ? `<p class="small" style="margin-top:10px">${esc(tip.tip)}</p>` : ''}</div>
       <button class="btn primary" data-act="week-share" style="width:100%;margin-top:18px">${icon('share', 18)}שיתוף הכרטיס</button></div></div>`;
 }
 

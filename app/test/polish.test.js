@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { test } from 'node:test';
 import { webkit } from 'playwright';
+import { HOME_TITLE } from '../src/health.js';
 
 const PORT = 4194;
 
@@ -76,6 +77,27 @@ test('share button, pocket hero and shekel spacing match across tabs', { timeout
           assert.ok(fit.scroll <= fit.client + 0.5, `health title “${fit.text}” is ${fit.scroll}px in a ${fit.client}px row at ${width}`);
           const glued = await page.evaluate(() => [...document.querySelectorAll('.nl-unit')].filter((el) => !/^\s/.test(el.textContent || '') || /\d₪|₪\d/.test(el.textContent || '')).map((el) => el.textContent));
           assert.deepEqual(glued, [], `glued shekel at ${width}`);
+          if (width === 320) {
+            const rows = await page.locator('[data-go="health"] .one.fit').evaluate((el, titles) => {
+              const bar = el.closest('.slim')?.querySelector('.slimbar');
+              const overflow = getComputedStyle(el).textOverflow;
+              return titles.map(([id, text]) => {
+                el.textContent = text;
+                return {
+                  id,
+                  text,
+                  scroll: el.scrollWidth,
+                  client: el.clientWidth,
+                  overflow,
+                  hasBar: !!bar,
+                };
+              });
+            }, Object.entries(HOME_TITLE));
+            assert.ok(rows.length === Object.keys(HOME_TITLE).length, 'every home title was measured');
+            assert.ok(rows[0].hasBar, 'the 320 home row includes the progress bar');
+            const overflow = rows.filter((row) => row.scroll > row.client + 0.5 || row.overflow !== 'clip');
+            assert.deepEqual(overflow.map((row) => `${row.id} “${row.text}” ${row.scroll}px in ${row.client}px`), []);
+          }
         }
         if (shot === 'health') {
           const info = page.locator('.hero-info');
