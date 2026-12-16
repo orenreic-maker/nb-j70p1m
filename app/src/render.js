@@ -8,9 +8,9 @@ import { ui } from './ui-state.js';
 import {
   DAY, MONTH, YEAR, cigsAt, esc, fmtClock, fmtDur, futureValue, greet, hebDate,
   ils, keepSlips, lastSmokeAt, moneyAt, nf, ppcOf, prevMoney, triggerCounts, checkinStreak, longestAt,
-  goalBarWidth, goalProgress,
+  goalBarWidth, goalProgress, WEEK_EMPTY, weekStoneLine, weekWaveLine,
 } from './calc.js';
-import { HEALTH, SYSTEMS, withSlips } from './health.js';
+import { HEALTH, SYSTEMS, homeHealthTitle, withSlips } from './health.js';
 import { ACH, GROUPS, achVal } from './achievements.js';
 import { MESSAGES, TRIGGERS, TIPS, g, triggerById } from './copy.js';
 import { bindOnboard, dateFieldHtml, onboardScreen, productFields } from './onboard-view.js';
@@ -302,10 +302,13 @@ function view() {
 }
 
 /** One hero for every tab: same band, same fade, title on the art, the key figure below it. */
-function hero({ art, title, sub = '', action = '', fig = '', cap = '' }) {
+function hero({ art, title, sub = '', subExtra = '', action = '', fig = '', cap = '' }) {
+  const subHtml = sub || subExtra ? `<p>${sub}${subExtra}</p>` : '';
+  const spacer = action ? '<span class="hero-act-spacer" aria-hidden="true"></span>' : '';
   return `<header class="hero">
       <div class="hero-art">${art}</div>
-      <div class="hero-bar"><div class="hero-tt"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>
+      ${action}
+      <div class="hero-bar"><div class="hero-tt"><h1>${title}</h1>${subHtml}</div>${spacer}</div>
     </header>
     ${fig ? `<div class="hero-fig">${fig}${cap ? `<div class="hero-cap">${cap}</div>` : ''}</div>` : ''}`;
 }
@@ -344,8 +347,8 @@ function home() {
   const dayA = days === 1 ? 'יום' : 'ימים';
   const cigA = cigs === 1 ? 'סיגריה' : 'סיגריות';
   const healthLine = next
-    ? `<button class="slim" data-act="go" data-go="health">${ring(next.pct || 0)}<span class="col"><span class="one">${esc(next.title)}</span><span class="sub">בעוד ${fmtDur(Math.max(0, next.at - (next.e ?? elapsed)), 1)}</span></span><i class="slimbar" aria-hidden="true"><b style="width:${Math.max(4, Math.round((next.pct || 0) * 100))}%"></b></i></button>`
-    : `<button class="slim" data-act="go" data-go="health">${ring(1)}<span class="col"><span class="one">${latest ? esc(latest.title) : 'הגוף'}</span></span></button>`;
+    ? `<button class="slim" data-act="go" data-go="health">${ring(next.pct || 0)}<span class="col"><span class="one fit">${esc(homeHealthTitle(next))}</span><span class="sub">בעוד ${fmtDur(Math.max(0, next.at - (next.e ?? elapsed)), 1)}</span></span><i class="slimbar" aria-hidden="true"><b style="width:${Math.max(4, Math.round((next.pct || 0) * 100))}%"></b></i></button>`
+    : `<button class="slim" data-act="go" data-go="health">${ring(1)}<span class="col"><span class="one fit">${latest ? esc(homeHealthTitle(latest)) : 'הגוף'}</span></span></button>`;
   const goalLine = progress.price
     ? `<button class="slim" data-act="editor" data-ed="goal">${spot('jar', 36)}<span class="col"><span class="one">${esc(st.settings.goalName || 'יעד חיסכון')}</span><span class="sub">${moneyFig(progress.saved, 0)} מתוך ${moneyFig(progress.price, 0)}</span></span>${goalBar(progress.ratio)}</button>`
     : `<button class="slim" data-act="editor" data-ed="goal">${spot('goal', 36)}<span class="one">יעד חיסכון</span></button>`;
@@ -452,8 +455,10 @@ function pocketSpot(name, size) {
   return `<img class="spot" alt="" width="${size}" height="${size}" src="${base}" srcset="${base} 1x, ${x2} 2x">`;
 }
 
-/** Dedicated jar + olive sapling. Canvas px in hero.json, divided by 3. */
+/** Dedicated jar + olive sapling. Layers are percentages of the 1170×1080 canvas, so the band scales with the screen. */
 function pocketStage() {
+  const W = 1170;
+  const H = 1080;
   const layers = [
     ['sky day', '00-sky', 0, 0, 1170, 1080],
     ['sky dusk', '00-sky-dusk', 0, 0, 1170, 1080],
@@ -466,7 +471,10 @@ function pocketStage() {
     ['hills', '30-hills', 0, 0, 1170, 1080],
     ['jar', '40-jar', 445, 135, 279, 600],
   ];
-  return `<div class="pk-stage" aria-hidden="true">${layers.map(([cls, file, x, y, w, h]) => `<img class="ly ${cls}" alt="" src="art/pocket/hero/${file}.webp" style="left:${x / 3}px;top:${y / 3}px;width:${w / 3}px;height:${h / 3}px">`).join('')}</div>`;
+  return `<div class="pk-stage" aria-hidden="true">${layers.map(([cls, file, x, y, w, h]) => {
+    const box = `left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%`;
+    return `<img class="ly ${cls}" alt="" src="art/pocket/hero/${file}.webp" style="${box}">`;
+  }).join('')}</div>`;
 }
 
 function pocket() {
@@ -555,10 +563,19 @@ function weekBars(t) {
     cells.push({ n, today: i === 0 });
   }
   if (cells.every((c) => c.n === 0)) {
-    return `<div class="week-empty">${spot('empty', 72)}<p>אחרי החשק הראשון יופיע כאן השבוע.</p></div>`;
+    return { empty: true, html: `<div class="week-empty">${spot('empty', 72)}<p>${WEEK_EMPTY}</p></div>` };
   }
   const max = Math.max(1, ...cells.map((c) => c.n));
-  return `<div class="wbars" aria-hidden="true">${cells.map((c) => `<i class="${c.today ? 'now' : ''} ${c.n ? 'on' : ''}" style="height:${6 + Math.round((c.n / max) * 22)}px"></i>`).join('')}</div>`;
+  return { empty: false, html: `<div class="wbars" aria-hidden="true">${cells.map((c) => `<i class="${c.today ? 'now' : ''} ${c.n ? 'on' : ''}" style="height:${6 + Math.round((c.n / max) * 22)}px"></i>`).join('')}</div>` };
+}
+
+function weekCopy(w) {
+  const lines = [`<p class="small">מתחילת השבוע נחסכו ${moneyFig(w.saved, 0)}</p>`];
+  const waves = weekWaveLine(w.beaten);
+  const stones = weekStoneLine(w.reached.length);
+  if (waves) lines.push(`<p class="small">${waves}</p>`);
+  if (stones) lines.push(`<p class="small">${stones}</p>`);
+  return lines.join('');
 }
 
 function ring(p) {
@@ -628,7 +645,8 @@ function health() {
       art: landscape({ src: 'art/spots/spot-lungs.webp', x: 435, y: 330, w: 300 }, dark, days),
       title: 'הגוף',
       sub: 'הערכה כללית',
-      action: `<button class="iconbtn hero-act" data-act="info" aria-label="מאיפה המידע">${icon('info', 18)}</button>`,
+      subExtra: `<button type="button" class="hero-info" data-act="info" aria-label="מאיפה המידע">${icon('info', 14)}</button>`,
+      action: `<button class="iconbtn hero-act" data-act="go" data-go="share" aria-label="שיתוף">${icon('share', 18)}</button>`,
       fig: plainFig(sum.doneCount),
       cap: `שלבי החלמה שהגוף כבר עבר, מתוך ${sum.total}`,
     })}
@@ -771,6 +789,7 @@ function journalToday(t, streak, moods) {
   const bars = hours.map((h) => `<i class="${h >= hmax && h > 0 ? 'hi' : ''}" style="height:${Math.max(4, (h / hmax) * 46)}px"></i>`).join('');
   const chart = moodChart();
   const tip = wk.top ? triggerById(wk.top[0]) : null;
+  const weekChart = weekBars(t);
   return `${streak ? `<div class="small">רצף צ׳ק-אין: <b style="color:var(--c-ink)">${streak}</b> ${streak === 1 ? 'יום' : 'ימים'}</div>` : ''}
     <div style="padding:12px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:16px">איך עבר היום</div><div class="mds" id="moods">${moods}</div>
       <div class="sl" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="eyebrow">${esc(craveFieldHeading())}</span><span id="craveV" style="font:600 14px/1 var(--f-text)">${crave} מתוך 10</span></div>${daySnap('crave', crave, craveFieldHeading())}</div>
@@ -779,9 +798,9 @@ function journalToday(t, streak, moods) {
     <button class="row" data-act="win"><div class="ib">${icon('wave', 19)}</div><div class="t">חשק עבר עכשיו<small>נגיעה אחת. אפשר לדייק אחר כך</small></div>${icon('chevron', 16, 'var(--c-ink-3)')}</button>
     <button class="row" data-act="open-slips"><div class="ib">${icon('slip', 19, 'var(--c-clay)')}</div><div class="t">מעידות<small>רישום, עריכה ומחיקה</small></div>${icon('chevron', 16, 'var(--c-ink-3)')}</button>
     <div class="pk-sec" style="padding-top:8px"><div class="h2" style="font-size:15px">הישגים</div>${badgeRow(['waves', 'journal'])}</div>
-    <div style="padding:14px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:15px">השבוע שלך</div><div class="k" style="margin-top:8px">חשק בשבוע</div>${weekBars(t)}<p class="small" style="margin-top:6px">${wk.beaten} גלים עברו · ${moneyFig(wk.saved, 0)} נחסכו · ${wk.reached.length} תחנות בגוף</p><p class="small">${esc(wk.trend)}${tip ? ' ' + esc(tip.tip) : ''}</p><button class="btn text" data-act="go" data-go="week">כרטיס השבוע</button></div>
+    <div style="padding:14px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:15px">השבוע שלך</div>${weekChart.empty ? '' : '<div class="k" style="margin-top:8px">חשק בשבוע</div>'}${weekChart.html}${weekCopy(wk)}<p class="small">${esc(wk.trend)}${tip ? ' ' + esc(tip.tip) : ''}</p><button class="btn text" data-act="go" data-go="week">כרטיס השבוע</button></div>
     <div style="padding:14px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:15px">מצב רוח וחשק · 14 יום</div><div style="margin-top:8px">${chart}</div></div>
-    <div style="padding:14px 0"><div style="display:flex;justify-content:space-between"><div class="h2" style="font-size:15px">מתי החשק מגיע</div></div><div class="hb">${bars}</div><div class="small" style="display:flex;justify-content:space-between;margin-top:4px"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>
+    <div style="padding:14px 0"><div style="display:flex;justify-content:space-between"><div class="h2" style="font-size:15px">מתי החשק מגיע</div></div><div class="hb num-ltr" dir="ltr">${bars}</div><div class="small haxis num-ltr" dir="ltr"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>
     ${top.length ? `<div class="h2" style="font-size:15px">טריגרים שחוזרים</div>${top.map(([id, n]) => `<div style="margin-top:10px"><div class="small">${esc(triggerById(id)?.label || id)} · ${n}</div><div class="trigbar"><i style="width:${Math.round(n / max * 100)}%"></i></div></div>`).join('')}` : `<p class="small">אחרי כמה חשקים שנרשמו, הדפוס יופיע כאן.</p>`}
     ${ad('journal')}`;
 }
@@ -970,8 +989,9 @@ function week() {
   const w = weekStats(st, now());
   const tip = w.top ? triggerById(w.top[0]) : null;
   return `<div class="screen"><div class="appbar"><button class="iconbtn" data-act="back" aria-label="חזרה">${icon('chevron', 16)}</button><div class="ttl">השבוע שלך</div></div>
-    <div class="pad"><div class="sum"><div class="eyebrow">כרטיס שאפשר לשתף</div><div class="h1" style="margin-top:8px">${w.beaten} גלים</div><p class="lead">${esc(w.trend)}</p>
-      <div class="led" style="margin-top:8px"><div><div class="v">${moneyFig(w.saved, 0)}</div><div class="k">נחסכו</div></div><div><div class="v">${w.reached.length}</div><div class="k">תחנות בגוף</div></div><div><div class="v">${tip ? esc(tip.label) : '—'}</div><div class="k">טריגר חוזר</div></div></div>
+    <div class="pad"><div class="sum"><div class="eyebrow">כרטיס שאפשר לשתף</div>
+      ${weekCopy(w)}
+      <p class="lead" style="margin-top:8px">${esc(w.trend)}</p>
       ${tip ? `<p class="small" style="margin-top:10px">${esc(tip.tip)}</p>` : ''}</div>
       <button class="btn primary" data-act="week-share" style="width:100%;margin-top:18px">${icon('share', 18)}שיתוף הכרטיס</button></div></div>`;
 }

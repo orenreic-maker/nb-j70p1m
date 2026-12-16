@@ -156,6 +156,29 @@ export function ils(n, d = 0) {
   return `${nf(n, d)} ₪`;
 }
 
+export const WEEK_EMPTY = 'עוד לא נרשם חשק השבוע. כשירשם, יופיע כאן הגרף.';
+
+/** Money since Sunday, with a space before the shekel. */
+export function weekMoneyLine(saved) {
+  return `מתחילת השבוע נחסכו ${ils(saved, 0)}`;
+}
+
+/** Hidden when there are no waves. One wave uses the singular. */
+export function weekWaveLine(n) {
+  const k = Math.max(0, Math.floor(Number(n) || 0));
+  if (k <= 0) return '';
+  if (k === 1) return 'גל אחד עבר השבוע';
+  return `${nf(k, 0)} גלים עברו השבוע`;
+}
+
+/** Hidden when nothing new landed in the body this week. */
+export function weekStoneLine(n) {
+  const k = Math.max(0, Math.floor(Number(n) || 0));
+  if (k <= 0) return '';
+  if (k === 1) return 'אבן דרך חדשה בגוף השבוע';
+  return `${nf(k, 0)} אבני דרך חדשות בגוף השבוע`;
+}
+
 export function plural(n, one, two, many) {
   n = Math.floor(Math.abs(n));
   if (n === 1) return one;

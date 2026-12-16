@@ -39,17 +39,17 @@ export function numLine({
     const liveAttr = live ? ` data-live="${live}"` : '';
     const teaseAttr = tease ? ' data-tease' : '';
     const intHtml = `<span class="inline-num" data-part="int"${liveAttr}${teaseAttr}>${int}</span>`;
-    const unitHtml = unit ? `<span class="nl-unit" data-part="unit">${unit}</span>` : '';
+    const unitHtml = unit ? `<span class="nl-unit" data-part="unit">\u00A0${unit}</span>` : '';
     const before = wordsBefore ? `<span data-part="words">${wordsBefore}</span>` : '';
     const after = wordsAfter ? `<span data-part="words">${wordsAfter}</span>` : '';
-    const fig = unit ? `<bdi dir="ltr" class="nl-fig">${intHtml} ${unitHtml}</bdi>` : intHtml;
+    const fig = unit ? `<bdi dir="ltr" class="nl-fig">${intHtml}${unitHtml}</bdi>` : intHtml;
     return `<span class="nl nl-${kind}${extra}" data-numline="${kind}"${axisAttr}>${before}${fig}${after}</span>`;
   }
   const rollAttr = roll ? ` data-roll="${roll}"` : '';
   const rollDecAttr = rollDec ? ` data-roll="${rollDec}"` : '';
   const sideHtml = side ? `<span class="nl-hang nl-side" data-part="side">${side}</span>` : '';
   const decHtml = dec !== '' && dec != null ? `<bdi dir="ltr" class="nl-dec" data-part="dec"${rollDecAttr}>${dec}</bdi>` : '';
-  const unitHtml = unit ? `<span class="nl-unit" data-part="unit">${unit}</span>` : '';
+  const unitHtml = unit ? `<span class="nl-unit" data-part="unit">\u00A0${unit}</span>` : '';
   const tail = decHtml || unitHtml ? `<span class="nl-hang nl-tail">${decHtml}${unitHtml}</span>` : '';
   return `<span class="nl nl-${kind} num-ltr${extra}" dir="ltr" data-numline="${kind}"${axisAttr}>${sideHtml}<bdi dir="ltr" class="nl-int" data-part="int"${rollAttr}>${int}</bdi>${tail}</span>`;
 }
