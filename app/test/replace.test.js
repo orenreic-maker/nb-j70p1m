@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACH, syncUnlocks } from '../src/achievements.js';
+import { wins } from '../src/calc.js';
 import { blank, migrate, parseBackup } from '../src/model.js';
 import {
   PRESET_GROUPS, REPLACE_EMOJIS, REPLACE_MAX, REPLACE_MIN, REPLACE_NAME_MAX,
@@ -155,6 +156,24 @@ test('tally, undo, and the 15 and 30 milestones', () => {
   assert.equal(rows.total, 29);
   assert.equal(rows.rows[0].n >= rows.rows[1].n, true);
   assert.equal(rows.rows.find((row) => row.actionId === second.id).removed, false);
+});
+
+test('a replacement tap is also one beaten wave, and undo removes both', () => {
+  const st = blank();
+  st.replacements = fill(3);
+  const entry = logReplacement(st, st.replacements[0].id, 1_000);
+  assert.equal(wins(st), 1);
+  assert.equal(st.cravings[0].won, true);
+  assert.equal(entry.waveId, st.cravings[0].id);
+  syncUnlocks(st, 2_000);
+  assert.equal(st.unlocked.k1, 2_000);
+  assert.equal(undoReplacement(st, entry.id), true);
+  assert.equal(totalBeaten(st), 0);
+  assert.equal(wins(st), 0);
+  assert.equal(st.cravings.length, 0);
+  syncUnlocks(st, 3_000);
+  assert.equal(st.unlocked.k1, undefined);
+  assert.equal(undoReplacement(st, 'missing'), false);
 });
 
 test('a removed action keeps its tally', () => {

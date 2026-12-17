@@ -100,12 +100,25 @@ export function moveAction(actions, from, to) {
 export function logReplacement(st, actionId, t) {
   const action = (st.replacements || []).find((a) => a.id === actionId);
   if (!action) return null;
+  const when = Number.isFinite(+t) ? +t : Date.now();
+  const wave = {
+    id: uid(),
+    t: when,
+    won: true,
+    dur: 0,
+    intensity: 5,
+    triggers: [],
+    note: '',
+  };
+  st.cravings = st.cravings || [];
+  st.cravings.push(wave);
   const entry = {
     id: uid(),
-    t: Number.isFinite(+t) ? +t : Date.now(),
+    t: when,
     actionId: action.id,
     emoji: action.emoji,
     label: action.label,
+    waveId: wave.id,
   };
   st.replacementLogs = st.replacementLogs || [];
   st.replacementLogs.push(entry);
@@ -113,9 +126,11 @@ export function logReplacement(st, actionId, t) {
 }
 
 export function undoReplacement(st, logId) {
-  const before = (st.replacementLogs || []).length;
-  st.replacementLogs = (st.replacementLogs || []).filter((l) => l.id !== logId);
-  return st.replacementLogs.length !== before;
+  const entry = (st.replacementLogs || []).find((l) => l.id === logId);
+  if (!entry) return false;
+  st.replacementLogs = st.replacementLogs.filter((l) => l.id !== logId);
+  if (entry.waveId) st.cravings = (st.cravings || []).filter((c) => c.id !== entry.waveId);
+  return true;
 }
 
 export function tallyFor(st, actionId) {
@@ -203,13 +218,15 @@ export function cleanLogs(raw) {
     const emoji = cleanEmoji(item.emoji);
     const t = +item.t;
     if (!label || !emoji || !Number.isFinite(t)) continue;
-    out.push({
+    const row = {
       id: String(item.id || uid()),
       t,
       actionId: String(item.actionId || ''),
       emoji,
       label,
-    });
+    };
+    if (item.waveId) row.waveId = String(item.waveId);
+    out.push(row);
   }
   return out;
 }

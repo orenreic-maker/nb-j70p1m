@@ -29,9 +29,13 @@ function leftPhrase(left) {
   return `עוד ${ltr(left)} פעמים`;
 }
 
+function achName(at) {
+  return `<span class="rp-ach-name">״במקום סיגריה · ${ltr(at)}״</span>`;
+}
+
 function milestoneTitle(progress) {
-  if (progress.done) return `הישג ״במקום סיגריה · ${ltr(progress.at)}״ הושג`;
-  return `${leftPhrase(progress.left)} להישג ״במקום סיגריה · ${ltr(progress.at)}״`;
+  if (progress.done) return `הישג ${achName(progress.at)} הושג`;
+  return `${leftPhrase(progress.left)} להישג ${achName(progress.at)}`;
 }
 
 export function replaceSettingsValue() {
@@ -69,8 +73,8 @@ export function sosReplaceSection() {
   </div>`;
 }
 
-function leaf(name, style) {
-  return `<img class="rp-leaf" src="art/leaves/${name}.png" alt="" style="${style}">`;
+function leaf(name, style, cls = '') {
+  return `<img class="rp-leaf${cls ? ` ${cls}` : ''}" src="art/leaves/${name}.png" alt="" style="${style}">`;
 }
 
 export function replaceDone() {
@@ -85,8 +89,8 @@ export function replaceDone() {
     <div class="rp-hero">
       ${leaf('leaf-sage', 'left:34px;top:118px;width:26px;transform:rotate(-35deg)')}
       ${leaf('leaf-apricot', 'right:40px;top:96px;width:24px;transform:rotate(40deg)')}
-      ${leaf('leaf-mid', 'left:70px;top:236px;width:20px;transform:rotate(70deg)')}
-      ${leaf('leaf-hill', 'right:64px;top:250px;width:22px;transform:rotate(-60deg)')}
+      ${leaf('leaf-mid', 'left:70px;top:236px;width:20px;transform:rotate(70deg)', 'low')}
+      ${leaf('leaf-hill', 'right:64px;top:250px;width:22px;transform:rotate(-60deg)', 'low')}
       ${leaf('leaf-paper', 'right:118px;top:70px;width:16px;transform:rotate(15deg)')}
       <div class="rp-halo"></div>
       <div class="rp-disc">${emo(entry.emoji, 'big')}</div>
@@ -158,6 +162,10 @@ function librarySheet() {
     : n === 0
       ? 'סיום'
       : `סיום · ${n === 1 ? 'פעולה אחת' : `${n} פעולות`} ברשימה`;
+  const customs = draft.filter((a) => a.custom);
+  const customRows = customs.length
+    ? `<div class="rp-cat">פעולות שלי</div><div class="rp-liblist">${customs.map((a) => `<button class="rp-lib on" data-act="replace-toggle" data-custom="1" data-id="${esc(a.id)}">${emo(a.emoji, 'tile')}<span class="t">${esc(a.label)}</span><span class="mk on">${icon('check', 14, 'var(--c-bg)', 2.6)}</span></button>`).join('')}</div>`
+    : '';
   const cats = PRESET_GROUPS.map((g) => `<button data-act="replace-cat" data-cat="${esc(g.id)}" class="${ui.replaceCat === g.id ? 'on' : ''}">${esc(g.title)}</button>`).join('');
   const groups = PRESET_GROUPS.map((g) => {
     const items = g.items.map((item) => {
@@ -176,10 +184,11 @@ function librarySheet() {
     <div class="rp-sheet-scroll">
       <div class="rp-sheet-hd"><div><div class="h1">רעיונות מוכנים</div><p class="lead">בוחרים מה שמתאים, או כותבים פעולה משלך.</p></div><span class="rp-count">${ltr(`${n}/${REPLACE_MAX}`)}</span></div>
       <button class="bx-new rp-custom" data-act="replace-custom" ${canAdd(draft) ? '' : 'disabled'}>${icon('pen', 17, 'var(--c-hill)')}פעולה משלי</button>
+      ${customRows}
       <div class="rp-cats">${cats}</div>
       ${groups}
     </div>
-    <div class="rp-sheet-foot"><button class="btn primary ${blocked ? 'dis' : ''}" data-act="replace-finish" ${blocked ? 'disabled' : ''} style="width:100%">${finishLabel}</button></div>
+    <div class="rp-sheet-foot"><button class="btn primary ${blocked ? 'dis' : ''}" data-act="replace-finish" ${blocked ? 'disabled' : ''} style="width:100%"><span>${finishLabel}</span></button></div>
   </div>`;
 }
 
@@ -230,11 +239,11 @@ export function journalReplaceSection() {
     const pct = Math.max(6, Math.round(row.n / max * 100));
     const times = row.n === 1 ? 'פעם אחת' : `${ltr(row.n)} פעמים`;
     const tag = row.removed ? ' <span class="tag">הוסרה מהרשימה</span>' : '';
-    return `<div class="rp-trow ${row.removed ? 'off' : ''}">${emo(row.emoji, 'tile')}<div class="tx"><div class="ln"><span class="t">${esc(row.label)}${tag}</span><span class="n">${times}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div></div>`;
+    return `<div class="rp-trow ${row.removed ? 'off' : ''}">${emo(row.emoji, 'tile')}<div class="tx"><div class="ln"><span class="t">${esc(row.label)}${tag}</span><span class="n">${times}</span></div><div class="rp-bar"><i style="width:${pct}%"></i></div></div></div>`;
   }).join('');
   const ach = progress.done
-    ? `<div class="t">הישג ״במקום סיגריה · ${ltr(progress.at)}״</div><div class="d">שלושים פעמים שבחרת משהו אחר</div>`
-    : `<div class="t">בדרך להישג ״במקום סיגריה · ${ltr(progress.at)}״</div><div class="d">${leftPhrase(progress.left)}, ומקבלים אותו</div>`;
+    ? `<div class="t">הישג ${achName(progress.at)}</div><div class="d">שלושים פעמים שבחרת משהו אחר</div>`
+    : `<div class="t">בדרך להישג ${achName(progress.at)}</div><div class="d">${leftPhrase(progress.left)}, ומקבלים אותו</div>`;
   return `<section class="rp-j" id="rp-journal">
     <div class="rp-j-hd"><div class="h2">במקום סיגריה</div><button class="rp-edit" data-act="replace-open" data-from="journal">לעריכה</button></div>
     <p class="rp-j-sum">${sum}</p>

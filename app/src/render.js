@@ -604,7 +604,7 @@ function sos() {
     <div class="stage" aria-hidden="true"><svg viewBox="0 0 340 340"><g class="blobs" style="transform:scale(${scale})"><path d="${BREATH.b1}" fill="${cols[0]}" opacity=".22"/><path d="${BREATH.b2}" fill="${cols[1]}" opacity=".45"/><path d="${BREATH.b3}" fill="${cols[2]}"/></g></svg>
       <div class="mid"><div class="ph" data-live="phase">${esc(run[sp.i]?.[0] || 'שאיפה')}</div><div class="c" data-live="phaseleft">${sp.left === 1 ? 'עוד שנייה' : `עוד ${sp.left} שניות`}</div></div></div>
     <div class="stp">${run.map(([n, s], i) => `<span data-phase="${i}" class="${i === sp.i ? 'on' : ''}">${n} · ${s}</span>`).join('')}</div>
-    <div class="wrap"><div class="timer" style="margin-top:12px"><div style="display:flex;justify-content:space-between"><div class="num-ltr" data-live="sosclock" style="font:500 30px/1 var(--f-text)">${esc(sp.clock)}</div><div class="small">דקות שנשארו לגל</div></div>
+    <div class="wrap"><div class="timer"><div style="display:flex;justify-content:space-between"><div class="num-ltr" data-live="sosclock">${esc(sp.clock)}</div><div class="small">דקות שנשארו לגל</div></div>
       <svg class="sos-wave" width="100%" height="28" viewBox="0 0 334 28"><polyline points="${BREATH.wave}" fill="none" stroke="var(--c-line)" stroke-width="2"/><polyline data-live="wave" points="${BREATH.wave}" fill="none" stroke="var(--c-clay)" stroke-width="2.4" stroke-dasharray="${ui.shotPhase ? Math.round((1 - ((+sp.clock.split(':')[0] * 60) + +sp.clock.split(':')[1]) / 600) * 334) : 0} 2000"/></svg></div>
       ${sosReplaceSection()}
     </div>
@@ -690,7 +690,7 @@ function badges() {
   const bar = ACH.map((a) => `<i class="${st.unlocked[a.id] ? 'on' : ''}"></i>`).join('');
   const sections = GROUPS.map(([k, label]) => {
     const items = ACH.filter((a) => a.group === k);
-    return `<div class="sec">${label}</div><div class="mg">${items.map((a) => {
+    return `<div class="sec" ${k === 'replace' ? 'id="ach-replace"' : ''}>${label}</div><div class="mg">${items.map((a) => {
       const on = !!st.unlocked[a.id];
       const p = Math.max(0, Math.min(1, achVal(a, st, t) / a.v));
       const status = on ? 'got' : p > 0.02 ? 'next' : 'lock';

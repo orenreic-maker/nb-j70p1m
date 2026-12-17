@@ -743,10 +743,12 @@ li.hist .sx-tools button{font:500 12.5px/1 var(--f-text);color:var(--c-hill)}
 .sos-screen.rp .mid .ph{font-size:44px}
 .sos-screen.rp .mid .c{font-size:14.5px;margin-top:6px}
 .sos-screen.rp .stp{margin-top:-2px}
+.sos-screen .timer{margin-top:12px}
+.sos-screen [data-live="sosclock"]{font:500 30px/1 var(--f-text)}
 .sos-screen.rp .timer{margin-top:6px}
-.sos-screen.rp .timer .num-ltr{font-size:24px}
+.sos-screen.rp [data-live="sosclock"]{font-size:24px}
 .sos-screen.rp .sos-wave{height:18px;margin-top:2px}
-.sos-screen.rp .sos-foot{padding-top:10px;padding-bottom:18px}
+.sos-screen.rp .sos-foot{padding-top:8px;padding-bottom:10px}
 .sos-screen.rp .sos-foot .btn.primary{height:52px}
 .rp-sec{margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line)}
 .rp-hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
@@ -816,7 +818,7 @@ li.hist .sx-tools button{font:500 12.5px/1 var(--f-text);color:var(--c-hill)}
 .rp-chip span{min-width:0;overflow-wrap:anywhere}
 .panel.rp-sheet{top:7vh;display:flex;flex-direction:column;overflow:hidden;padding:12px 0 0}
 .panel.rp-sheet > .grab{flex:none}
-.rp-sheet-scroll{flex:1;min-height:0;overflow:auto;padding:0 var(--gutter) 28px}
+.rp-sheet-scroll{flex:1;min-height:0;overflow:auto;padding:0 var(--gutter) 52px}
 .rp-sheet-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .rp-sheet .lead{margin-top:4px}
 .rp-count{flex:none;margin-top:6px;padding:6px 11px;border-radius:999px;background:var(--c-mist);font:600 13.5px/1 var(--f-text);color:var(--c-ink)}
@@ -857,9 +859,10 @@ li.hist .sx-tools button{font:500 12.5px/1 var(--f-text);color:var(--c-hill)}
 .rp-trow .t{font:500 14.5px/1.3 var(--f-text);min-width:0;overflow-wrap:anywhere}
 .rp-trow .tag{background:var(--c-sunk);color:var(--c-ink-2);font-weight:500;margin-inline-start:6px}
 .rp-trow .n{font:500 13px/1 var(--f-text);color:var(--c-ink-2);white-space:nowrap}
-.rp-trow .bar{height:8px;border-radius:4px;background:var(--c-sunk);margin-top:6px;overflow:hidden}
-.rp-trow .bar i{display:block;height:100%;border-radius:4px;background:var(--c-hill)}
-.rp-trow:first-child .bar i{background:var(--c-apricot)}
+.rp-bar{display:block;height:8px;border-radius:4px;background:var(--c-sunk);margin:6px 0 0;overflow:hidden}
+.rp-bar i{display:block;flex:none;height:100%;border-radius:4px;background:var(--c-hill)}
+.rp-trow:first-child .rp-bar i{background:var(--c-apricot)}
+.rp-ach-name{white-space:nowrap}
 .rp-jach{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 14px;border-radius:18px;background:var(--c-mist)}
 .rp-jach .t{font:600 13.5px/1.3 var(--f-text)}
 .rp-jach .d{font:400 12.5px/1.3 var(--f-text);color:var(--c-ink-2);margin-top:2px}
@@ -875,6 +878,7 @@ li.hist .sx-tools button{font:500 12.5px/1 var(--f-text);color:var(--c-hill)}
   .rp-hero{height:250px}
   .rp-disc{width:148px;height:148px}
   .rp-disc .emo.big{font-size:64px}
+  .rp-leaf.low{display:none}
   .rp-egrid{gap:6px}
   .rp-egrid button{font-size:18px}
 }

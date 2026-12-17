@@ -491,7 +491,7 @@ function registerPreviewWorker() {
 }
 
 function applyShot(shot) {
-  const demoShots = new Set(['home', 'homeclean', 'sos', 'sosempty', 'sos5', 'health', 'badges', 'pocket', 'stats', 'journal', 'journalempty', 'history', 'settings', 'settings2', 'share', 'card', 'week', 'slip', 'slipdone', 'slips', 'slipedit', 'slipdel', 'insight', 'bsos', 'bpick', 'bedit', 'bedit2', 'bmenu', 'checkin', 'unlock', 'privacy', 'aboutinfo', 'replacedone', 'replacelist', 'replacelib', 'replacecustom']);
+  const demoShots = new Set(['home', 'homeclean', 'homecheer', 'sos', 'sosempty', 'sos5', 'health', 'badges', 'pocket', 'stats', 'journal', 'journalempty', 'history', 'settings', 'settings2', 'share', 'card', 'week', 'slip', 'slipdone', 'slips', 'slipedit', 'slipdel', 'insight', 'bsos', 'bpick', 'bedit', 'bedit2', 'bmenu', 'checkin', 'unlock', 'privacy', 'aboutinfo', 'replacedone', 'replacelist', 'replacelib', 'replacecustom']);
   if (demoShots.has(shot)) {
     useMemory(demoState());
     syncUnlocks(st, now());
@@ -536,11 +536,17 @@ function applyShot(shot) {
     ui.replaceSheet = null;
   }
   if (shot === 'replacelib') {
+    const extra = addCustom(st.replacements, '🎸', 'לנגן בגיטרה');
+    if (extra.ok) st.replacements = extra.actions;
     ui.route = 'replace';
     ui.replaceFrom = 'settings';
     ui.replaceSheet = 'library';
     ui.replaceCat = 'project';
     ui.replaceDraft = (st.replacements || []).map((a) => ({ ...a }));
+  }
+  if (shot === 'homecheer') {
+    ui.route = 'home';
+    ui.cheer = { kind: 'ach', item: ACH.find((a) => a.id === 'rp15') };
   }
   if (shot === 'replacecustom') {
     ui.route = 'replace';
@@ -1088,6 +1094,11 @@ const actions = {
   'replace-toggle'(el) {
     const id = el.dataset.id;
     const draft = ui.replaceDraft || [];
+    if (el.dataset.custom === '1') {
+      ui.replaceDraft = draft.filter((a) => a.id !== id);
+      render();
+      return;
+    }
     if (draft.some((a) => a.presetId === id)) {
       ui.replaceDraft = draft.filter((a) => a.presetId !== id);
       render();
@@ -1162,7 +1173,7 @@ const actions = {
     if (ui.replaceLogId) undoReplacement(st, ui.replaceLogId);
     ui.replaceLogId = null;
     syncUnlocks(st, now());
-    ui.pending = ui.pending.filter((p) => !(p.kind === 'ach' && p.item.k === 'replace' && !st.unlocked[p.item.id]));
+    ui.pending = ui.pending.filter((p) => !(p.kind === 'ach' && (p.item.k === 'replace' || p.item.k === 'crav' || p.item.k === 'log') && !st.unlocked[p.item.id]));
     await persist({ paint: false });
     startSos();
     toast('הרישום בוטל');
