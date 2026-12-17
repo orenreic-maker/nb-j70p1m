@@ -6,6 +6,7 @@ import { checkinTapToast } from './checkin.js';
 import { KINDS, LIMITS, PRESETS, cloneBreath, currentBreath, phaseAt, problems, toRunner } from './breath.js';
 import { HEALTH } from './health.js';
 import { applyCheckin, applySlip, applyWin, blank, deleteSlip, migrate, parseBackup, updateSlip } from './model.js';
+import { REPLACE_EMOJIS, acceptCount, addCustom, addPreset, logReplacement, removeAction, undoReplacement } from './replace.js';
 import { applyStatusBar, haptic, hideSplash, isNative, onNotificationOpen, openLink, pickJsonNative, sharePayload, syncNotifications, writeCacheFile } from './native.js';
 import { buyRemoveAds, restoreRemoveAds } from './purchases.js';
 import { livePatch, render, theme } from './render.js';
@@ -81,12 +82,36 @@ function armCheer(item) {
   }, reduce ? 1400 : 2200);
 }
 function showUnlock() {
-  if (ui.cheer || ui.route === 'sos' || ui.overlay === 'slip' || ui.overlay === 'insight') return;
+  if (ui.cheer || ui.route === 'sos' || ui.route === 'replacedone' || ui.overlay === 'slip' || ui.overlay === 'insight') return;
   const next = ui.pending.shift();
   if (!next) return;
   if (st.settings.haptics) haptic('medium');
   beep('win');
   armCheer(next);
+}
+
+function openReplace(from) {
+  if (from === 'sos' || ui.route === 'sos') stopSos();
+  ui.replaceFrom = from || 'settings';
+  ui.route = 'replace';
+  ui.overlay = null;
+  ui.replaceSheet = null;
+  ui.replaceDraft = null;
+  render();
+}
+
+async function beatWith(id) {
+  const entry = logReplacement(st, id, now());
+  if (!entry) return;
+  ui.replaceLogId = entry.id;
+  stopSos();
+  ui.route = 'replacedone';
+  ui.overlay = null;
+  const fresh = syncUnlocks(st, now());
+  collectUnlocks(fresh);
+  if (st.settings.haptics) haptic('light');
+  beep('win');
+  await persist();
 }
 
 async function logWin({ dur = 0 } = {}) {
@@ -466,7 +491,7 @@ function registerPreviewWorker() {
 }
 
 function applyShot(shot) {
-  const demoShots = new Set(['home', 'homeclean', 'sos', 'health', 'badges', 'pocket', 'stats', 'journal', 'history', 'settings', 'settings2', 'share', 'card', 'week', 'slip', 'slipdone', 'slips', 'slipedit', 'slipdel', 'insight', 'bsos', 'bpick', 'bedit', 'bedit2', 'bmenu', 'checkin', 'unlock', 'privacy', 'aboutinfo']);
+  const demoShots = new Set(['home', 'homeclean', 'sos', 'sosempty', 'sos5', 'health', 'badges', 'pocket', 'stats', 'journal', 'journalempty', 'history', 'settings', 'settings2', 'share', 'card', 'week', 'slip', 'slipdone', 'slips', 'slipedit', 'slipdel', 'insight', 'bsos', 'bpick', 'bedit', 'bedit2', 'bmenu', 'checkin', 'unlock', 'privacy', 'aboutinfo', 'replacedone', 'replacelist', 'replacelib', 'replacecustom']);
   if (demoShots.has(shot)) {
     useMemory(demoState());
     syncUnlocks(st, now());
@@ -484,6 +509,55 @@ function applyShot(shot) {
   if (shot === 'home' || shot === 'homeclean') ui.route = 'home';
   if (shot === 'homeclean') st.slips = [];
   if (shot === 'sos') { ui.route = 'sos'; }
+  if (shot === 'sosempty') {
+    st.replacements = [];
+    st.replacementLogs = [];
+    ui.route = 'sos';
+    syncUnlocks(st, now());
+    ui.pending = [];
+  }
+  if (shot === 'sos5') {
+    const extra = addCustom(st.replacements, '🎸', 'לנגן בגיטרה');
+    if (extra.ok) st.replacements = extra.actions;
+    ui.route = 'sos';
+  }
+  if (shot === 'replacedone') {
+    const action = st.replacements.find((a) => a.presetId === 'project') || st.replacements[0];
+    st.replacementLogs = [];
+    for (let i = 0; i < 12; i++) logReplacement(st, action.id, (st.freezeNow || Date.now()) - (12 - i) * 60000);
+    ui.replaceLogId = st.replacementLogs.at(-1)?.id || null;
+    ui.route = 'replacedone';
+    syncUnlocks(st, now());
+    ui.pending = [];
+  }
+  if (shot === 'replacelist') {
+    ui.route = 'replace';
+    ui.replaceFrom = 'settings';
+    ui.replaceSheet = null;
+  }
+  if (shot === 'replacelib') {
+    ui.route = 'replace';
+    ui.replaceFrom = 'settings';
+    ui.replaceSheet = 'library';
+    ui.replaceCat = 'project';
+    ui.replaceDraft = (st.replacements || []).map((a) => ({ ...a }));
+  }
+  if (shot === 'replacecustom') {
+    ui.route = 'replace';
+    ui.replaceFrom = 'settings';
+    ui.replaceSheet = 'custom';
+    ui.replaceEmoji = '🎸';
+    ui.replaceName = 'לנגן בגיטרה';
+    ui.replaceDraft = (st.replacements || []).map((a) => ({ ...a }));
+  }
+  if (shot === 'journalempty') {
+    st.replacements = [];
+    st.replacementLogs = [];
+    ui.route = 'journal';
+    ui.journalTab = 'today';
+    syncUnlocks(st, now());
+    ui.pending = [];
+  }
   if (shot === 'bsos' || shot === 'bpick' || shot === 'bedit' || shot === 'bedit2' || shot === 'bmenu') {
     st.breaths = [{ id: 'mine1', name: 'הנשימה שלי לערב', phases: [{ k: 'in', s: 4 }, { k: 'hold', s: 2 }, { k: 'out', s: 6 }, { k: 'empty', s: 2 }] }];
     st.settings.breathId = 'mine1';
@@ -832,6 +906,7 @@ const actions = {
   async set(el) {
     const k = el.dataset.set;
     if (k === 'breaths') { ui.breathFrom = 'settings'; ui.overlay = 'breaths'; ui.editor = null; render(); return; }
+    if (k === 'replace') { openReplace('settings'); return; }
     if (k === 'export') return exportBackup();
     if (k === 'import') return pickBackup();
     if (k === 'reset' || k === 'wipe') { ui.overlay = 'wipe'; ui.editor = null; render(); return; }
@@ -978,6 +1053,120 @@ const actions = {
     render();
   },
   import() { pickBackup(); },
+  'replace-open'(el) {
+    const from = el.dataset.from || (ui.route === 'journal' ? 'journal' : 'sos');
+    openReplace(from);
+    if (!(st.replacements || []).length) {
+      ui.replaceDraft = [];
+      ui.replaceSheet = 'library';
+      ui.replaceCat = ui.replaceCat || 'project';
+      render();
+    }
+  },
+  'replace-back'() {
+    if (ui.replaceSheet === 'custom') { ui.replaceSheet = 'library'; render(); return; }
+    if (ui.replaceSheet) { ui.replaceSheet = null; ui.replaceDraft = null; render(); return; }
+    const from = ui.replaceFrom || 'settings';
+    if (from === 'sos') { startSos(); return; }
+    ui.route = from;
+    ui.overlay = null;
+    render();
+  },
+  'replace-add'() {
+    if ((st.replacements || []).length >= 5) { toast('אפשר עד 5 פעולות'); return; }
+    ui.replaceDraft = (st.replacements || []).map((a) => ({ ...a }));
+    ui.replaceSheet = 'library';
+    ui.replaceCat = ui.replaceCat || 'project';
+    render();
+  },
+  'replace-remove'(el) {
+    const res = removeAction(st.replacements, el.dataset.id);
+    if (!res.ok) { toast('נשארות לפחות 3 פעולות'); return; }
+    st.replacements = res.actions;
+    persist();
+  },
+  'replace-toggle'(el) {
+    const id = el.dataset.id;
+    const draft = ui.replaceDraft || [];
+    if (draft.some((a) => a.presetId === id)) {
+      ui.replaceDraft = draft.filter((a) => a.presetId !== id);
+      render();
+      return;
+    }
+    const res = addPreset(draft, id);
+    if (!res.ok) { toast(res.reason === 'max' ? 'אפשר עד 5 פעולות' : 'הפעולה כבר ברשימה'); return; }
+    ui.replaceDraft = res.actions;
+    render();
+  },
+  'replace-cat'(el) {
+    ui.replaceCat = el.dataset.cat;
+    el.parentElement?.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === el));
+    const sc = document.querySelector('.rp-sheet-scroll');
+    const target = document.getElementById(`rp-cat-${el.dataset.cat}`);
+    if (!sc || !target) return;
+    const top = target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    sc.scrollTo({ top: Math.max(0, top - 8), behavior: document.documentElement.classList.contains('reduce') ? 'auto' : 'smooth' });
+  },
+  'replace-custom'() {
+    if ((ui.replaceDraft || []).length >= 5) { toast('אפשר עד 5 פעולות'); return; }
+    ui.replaceEmoji = REPLACE_EMOJIS[0];
+    ui.replaceName = '';
+    ui.replaceSheet = 'custom';
+    render();
+  },
+  'replace-emoji'(el) {
+    const emoji = el.dataset.emoji;
+    if (!REPLACE_EMOJIS.includes(emoji)) return;
+    ui.replaceEmoji = emoji;
+    render();
+  },
+  'replace-custom-cancel'() { ui.replaceSheet = 'library'; render(); },
+  'replace-custom-add'() {
+    const name = ui.replaceName || '';
+    const blocked = checkText(name, 'action');
+    if (blocked) { toast(blocked); return; }
+    const res = addCustom(ui.replaceDraft || [], ui.replaceEmoji, name);
+    if (!res.ok) {
+      toast(res.reason === 'max' ? 'אפשר עד 5 פעולות' : res.reason === 'emoji' ? 'בוחרים אייקון מהרשימה' : 'צריך שם לפעולה, עד 28 תווים');
+      return;
+    }
+    ui.replaceDraft = res.actions;
+    ui.replaceSheet = 'library';
+    ui.replaceName = '';
+    render();
+  },
+  'replace-finish'() {
+    const draft = ui.replaceDraft || [];
+    if (!acceptCount(draft.length)) { toast('בוחרים 3 עד 5 פעולות'); return; }
+    st.replacements = draft.map((a) => ({ ...a }));
+    ui.replaceDraft = null;
+    ui.replaceSheet = null;
+    persist();
+  },
+  'replace-sheet-off'() {
+    if (ui.replaceSheet === 'custom') { ui.replaceSheet = 'library'; render(); return; }
+    ui.replaceSheet = null;
+    ui.replaceDraft = null;
+    render();
+  },
+  'replace-log'(el) { beatWith(el.dataset.id); },
+  'replace-home'() {
+    ui.replaceLogId = null;
+    stopSos();
+    ui.route = 'home';
+    ui.overlay = null;
+    render();
+    showUnlock();
+  },
+  async 'replace-undo'() {
+    if (ui.replaceLogId) undoReplacement(st, ui.replaceLogId);
+    ui.replaceLogId = null;
+    syncUnlocks(st, now());
+    ui.pending = ui.pending.filter((p) => !(p.kind === 'ach' && p.item.k === 'replace' && !st.unlocked[p.item.id]));
+    await persist({ paint: false });
+    startSos();
+    toast('הרישום בוטל');
+  },
 };
 
 function openSlipSheet(from) {
@@ -1108,6 +1297,25 @@ document.body.addEventListener('input', (e) => {
     const entry = st.cravings.find((c) => c.id === ui.insightId);
     if (entry) entry.intensity = +e.target.value;
   }
+  if (e.target.id === 'rp-name') {
+    const chars = [...e.target.value].slice(0, 28);
+    const v = chars.join('');
+    if (v !== e.target.value) e.target.value = v;
+    ui.replaceName = v;
+    const cnt = document.querySelector('[data-rp-count]');
+    if (cnt) cnt.textContent = `${chars.length}/28`;
+    const prev = document.querySelector('[data-rp-preview]');
+    if (prev) {
+      prev.textContent = v.trim() || 'הפעולה שלך';
+      prev.classList.toggle('empty', !v.trim());
+    }
+    const msg = checkText(v, 'action');
+    paintFilter(e.target, msg);
+    const btn = document.querySelector('[data-act="replace-custom-add"]');
+    const bad = !v.trim() || !!msg;
+    btn?.toggleAttribute('disabled', bad);
+    btn?.classList.toggle('dis', bad);
+  }
 });
 
 function tick() {
@@ -1189,6 +1397,16 @@ async function boot() {
   if (shot && q.get('sat')) document.documentElement.style.setProperty('--sat', `${parseInt(q.get('sat'), 10) || 0}px`);
   else if (!shot && !st.onboarded) { ui.route = 'onboard'; ui.obStep = 0; }
   render();
+  if (shot && q.get('focus')) {
+    const id = q.get('focus');
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      const sc = document.querySelector('[data-scroll]') || document.querySelector('.screen');
+      if (!el || !sc) return;
+      const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 72;
+      sc.scrollTop = Math.max(0, top);
+    });
+  }
   applyStatusBar(theme());
   hideSplash();
   registerPreviewWorker();
@@ -1211,7 +1429,7 @@ async function boot() {
       Browser.addListener('browserFinished', () => pinAppBox());
     } catch { /* ignore */ }
   }
-  if (ui.route === 'sos' && (shot === 'sos' || shot === 'bsos' || shot === 'bpick')) {
+  if (ui.route === 'sos' && (shot === 'sos' || shot === 'bsos' || shot === 'bpick' || shot === 'sosempty' || shot === 'sos5')) {
     /* static frame for screenshots; don't start the timer loop over the painted phase */
   }
   scheduleNotes();

@@ -56,6 +56,13 @@ export const ui = {
   breathFrom: 'sos',
   shotPhase: null,
   legalFrom: null,
+  replaceFrom: 'settings',
+  replaceSheet: null,
+  replaceCat: 'project',
+  replaceDraft: null,
+  replaceEmoji: '🎸',
+  replaceName: '',
+  replaceLogId: null,
 };
 
 export function bump() { ui.rev += 1; }
