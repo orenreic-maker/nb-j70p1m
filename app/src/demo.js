@@ -1,5 +1,6 @@
 import { DAY, HOUR, MIN } from './calc.js';
 import { blank } from './model.js';
+import { addPreset, logReplacement } from './replace.js';
 
 /** In-memory sample for screenshots only. Never written to storage. */
 export function demoState() {
@@ -47,6 +48,21 @@ export function demoState() {
   st.slips.push({ id: 's1', t: at(16, 21, 40), cigs: 2, note: 'בחתונה של יעל', triggers: ['alcohol', 'social'], intensity: null, restart: false });
   st.slips.push({ id: 's2', t: at(18, 8, 30), cigs: 1, note: '', triggers: ['coffee'], intensity: null, restart: false });
   st.healthUnlocked = {};
+  let actions = [];
+  for (const id of ['project', 'bills', 'walk', 'call']) {
+    const res = addPreset(actions, id);
+    if (res.ok) actions = res.actions;
+  }
+  st.replacements = actions;
+  const counts = [['project', 12], ['bills', 7], ['walk', 5], ['call', 3]];
+  let t = now - 27 * HOUR;
+  for (const [presetId, n] of counts) {
+    const action = st.replacements.find((a) => a.presetId === presetId);
+    for (let i = 0; i < n; i++) {
+      logReplacement(st, action.id, t);
+      t += MIN;
+    }
+  }
   return st;
 }
 

@@ -31,6 +31,8 @@ export const ACH = [
   A('j7', 'journal', 'chk', 7, 'journal', '7 צ׳ק-אינים', 'שבעה ימים שבהם נשאל איך עבר היום.'),
   A('streak7', 'journal', 'streak', 7, 'calendar', 'רצף של 7', 'שבעה ימים רצופים של צ׳ק-אין.'),
   A('trigTop', 'journal', 'trig', 1, 'sparkle', 'הטריגר הקבוע', 'חשק עבר דווקא בטריגר שחוזר הכי הרבה.'),
+  A('rp15', 'replace', 'replace', 15, 'medal', '15 פעמים', 'חמש עשרה פעמים שבחרת משהו אחר במקום סיגריה.'),
+  A('rp30', 'replace', 'replace', 30, 'medal', '30 פעמים', 'שלושים פעמים. הפעולה כבר נהיית הרגל.'),
 ];
 
 export const GROUPS = [
@@ -38,6 +40,7 @@ export const GROUPS = [
   ['money', 'כסף'],
   ['cigs', 'סיגריות שלא נדלקו'],
   ['waves', 'גלים שעברו'],
+  ['replace', 'במקום סיגריה'],
   ['journal', 'יומן'],
 ];
 
@@ -55,6 +58,7 @@ export function achVal(a, st, now) {
       if (!top || top[1] < 3) return 0;
       return st.cravings.some((c) => c.won && (c.triggers || []).includes(top[0])) ? 1 : 0;
     }
+    case 'replace': return (st.replacementLogs || []).length;
     default: return 0;
   }
 }
@@ -75,6 +79,8 @@ export function syncUnlocks(st, now) {
     if (!st.unlocked[a.id] && achVal(a, st, now) >= a.v) {
       st.unlocked[a.id] = now;
       fresh.push({ kind: 'ach', item: a });
+    } else if ((a.k === 'replace' || a.k === 'crav' || a.k === 'log') && st.unlocked[a.id] && achVal(a, st, now) < a.v) {
+      delete st.unlocked[a.id];
     }
   }
   return fresh;

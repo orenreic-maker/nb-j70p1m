@@ -20,11 +20,14 @@ export async function load() {
   st = blank();
 }
 
+/** The JSON written to storage. Web Preferences keeps it in localStorage. */
+export function storedJson(state) {
+  return JSON.stringify({ ...state, freezeNow: undefined });
+}
+
 export async function save() {
   if (!persist) return;
-  const copy = { ...st, freezeNow: undefined };
-  const data = JSON.stringify(copy);
-  try { await Preferences.set({ key: STORAGE_KEY, value: data }); } catch { /* quota */ }
+  try { await Preferences.set({ key: STORAGE_KEY, value: storedJson(st) }); } catch { /* quota */ }
 }
 
 export function useMemory(next) {

@@ -12,7 +12,7 @@ import {
 } from './calc.js';
 import { HEALTH, SYSTEMS, homeHealthTitle, withSlips } from './health.js';
 import { ACH, GROUPS, achVal } from './achievements.js';
-import { MESSAGES, TRIGGERS, TIPS, g, triggerById } from './copy.js';
+import { MESSAGES, TRIGGERS, g, triggerById } from './copy.js';
 import { bindOnboard, dateFieldHtml, onboardScreen, productFields } from './onboard-view.js';
 import { checkText } from './filter.js';
 import { insightFor, weekStats } from './insights.js';
@@ -24,6 +24,7 @@ import { numLine } from './numline.js';
 import { craveFieldHeading } from './checkin.js';
 import { cardFromUi, shareCardHtml } from './sharecard.js';
 import { STYLE_NAME, STYLES, lineText, milestoneLabel } from './share-lines.js';
+import { bindReplaceDrag, journalReplaceSection, replaceDone, replaceScreen, replaceSettingsValue, sosReplaceSection } from './replace-view.js';
 
 const $app = () => document.getElementById('app');
 
@@ -108,6 +109,7 @@ export function render() {
   else stopWelcomeTease();
   if (ui.route === 'onboard') bindOnboard();
   if (ui.route === 'breathedit') bindPhaseDrag();
+  if (ui.route === 'replace') bindReplaceDrag();
 }
 
 /** Widest Fredoka digit, as an em, so a ticking 1 and an 8 take the same box. */
@@ -284,6 +286,8 @@ function view() {
   switch (ui.route) {
     case 'onboard': return `${onboard()}${toast()}`;
     case 'sos': return `${sos()}${overlay()}${toast()}`;
+    case 'replace': return `${replaceScreen()}${toast()}`;
+    case 'replacedone': return `${replaceDone()}${toast()}`;
     case 'health': return screen(health(), 'health');
     case 'badges': return screen(badges(), 'pocket');
     case 'pocket': return screen(pocket(), 'pocket');
@@ -593,21 +597,16 @@ function sos() {
   const run = toRunner(ex);
   const sp = ui.shotPhase || { i: 0, left: run[0]?.[1] || 4, clock: '10:00' };
   const scale = run[sp.i]?.[2] ?? 1;
-  const reason = (st.settings.reasons || [])[0];
-  const photo = st.settings.photo
-    ? `<div class="ph"><img alt="" src="${st.settings.photo}"></div>`
-    : `<div class="ph">${icon('quote', 22, 'var(--c-hill)')}</div>`;
-  return `<div class="sos-screen screen" style="--sos-top:${top};--sos-on:${on}">
+  return `<div class="sos-screen screen rp" style="--sos-top:${top};--sos-on:${on}">
     <div class="topbar"><div><div class="h1">${esc(g('אתה חזק מהגל הזה', 'את חזקה מהגל הזה', 'הגל הזה יעבור'))}</div><p class="lead" style="margin-top:6px">${esc(g('מוכן?', 'מוכנה?', 'מתחילים?'))} עוקבים אחרי הצורה. כשהיא גדלה — שואפים.</p></div>
       <button class="iconbtn" data-act="sos-close" aria-label="סגירה">${icon('close', 16)}</button></div>
     <div class="wrap" style="margin-top:14px"><button class="bx-chip" data-act="breaths">${icon('breath', 18, 'var(--c-hill)')}<span class="n">${esc(ex.name)}</span><span class="p">${patternText(ex)}</span><span class="ch">החלפה</span></button></div>
     <div class="stage" aria-hidden="true"><svg viewBox="0 0 340 340"><g class="blobs" style="transform:scale(${scale})"><path d="${BREATH.b1}" fill="${cols[0]}" opacity=".22"/><path d="${BREATH.b2}" fill="${cols[1]}" opacity=".45"/><path d="${BREATH.b3}" fill="${cols[2]}"/></g></svg>
       <div class="mid"><div class="ph" data-live="phase">${esc(run[sp.i]?.[0] || 'שאיפה')}</div><div class="c" data-live="phaseleft">${sp.left === 1 ? 'עוד שנייה' : `עוד ${sp.left} שניות`}</div></div></div>
     <div class="stp">${run.map(([n, s], i) => `<span data-phase="${i}" class="${i === sp.i ? 'on' : ''}">${n} · ${s}</span>`).join('')}</div>
-    <div class="wrap"><div class="timer" style="margin-top:12px"><div style="display:flex;justify-content:space-between"><div class="num-ltr" data-live="sosclock" style="font:500 30px/1 var(--f-text)">${esc(sp.clock)}</div><div class="small">דקות שנשארו לגל</div></div>
+    <div class="wrap"><div class="timer"><div style="display:flex;justify-content:space-between"><div class="num-ltr" data-live="sosclock">${esc(sp.clock)}</div><div class="small">דקות שנשארו לגל</div></div>
       <svg class="sos-wave" width="100%" height="28" viewBox="0 0 334 28"><polyline points="${BREATH.wave}" fill="none" stroke="var(--c-line)" stroke-width="2"/><polyline data-live="wave" points="${BREATH.wave}" fill="none" stroke="var(--c-clay)" stroke-width="2.4" stroke-dasharray="${ui.shotPhase ? Math.round((1 - ((+sp.clock.split(':')[0] * 60) + +sp.clock.split(':')[1]) / 600) * 334) : 0} 2000"/></svg></div>
-      ${reason ? `<div class="why">${photo}<div><div class="eyebrow" style="color:var(--c-clay)">הסיבה שלי</div><div style="font:400 14.5px/1.4 var(--f-text);margin-top:3px">${esc(reason)}</div></div></div>` : ''}
-      <div class="why">${icon('drop', 22, 'var(--c-clay)')}<div class="small" data-live="tip">${esc(TIPS[0])}</div></div>
+      ${sosReplaceSection()}
     </div>
     <div class="sos-foot"><button class="btn primary" data-act="sos-won" style="width:100%">${icon('growth', 20)}עברתי את זה</button>
       <button class="btn text" data-act="sos-slip" style="margin:10px auto 0">בכל זאת עישנתי · רישום מעידה</button></div>
@@ -691,7 +690,7 @@ function badges() {
   const bar = ACH.map((a) => `<i class="${st.unlocked[a.id] ? 'on' : ''}"></i>`).join('');
   const sections = GROUPS.map(([k, label]) => {
     const items = ACH.filter((a) => a.group === k);
-    return `<div class="sec">${label}</div><div class="mg">${items.map((a) => {
+    return `<div class="sec" ${k === 'replace' ? 'id="ach-replace"' : ''}>${label}</div><div class="mg">${items.map((a) => {
       const on = !!st.unlocked[a.id];
       const p = Math.max(0, Math.min(1, achVal(a, st, t) / a.v));
       const status = on ? 'got' : p > 0.02 ? 'next' : 'lock';
@@ -797,6 +796,7 @@ function journalToday(t, streak, moods) {
     </div>
     <button class="row" data-act="win"><div class="ib">${icon('wave', 19)}</div><div class="t">חשק עבר עכשיו<small>נגיעה אחת. אפשר לדייק אחר כך</small></div>${icon('chevron', 16, 'var(--c-ink-3)')}</button>
     <button class="row" data-act="open-slips"><div class="ib">${icon('slip', 19, 'var(--c-clay)')}</div><div class="t">מעידות<small>רישום, עריכה ומחיקה</small></div>${icon('chevron', 16, 'var(--c-ink-3)')}</button>
+    ${journalReplaceSection()}
     <div class="pk-sec" style="padding-top:8px"><div class="h2" style="font-size:15px">הישגים</div>${badgeRow(['waves', 'journal'])}</div>
     <div style="padding:14px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:15px">השבוע שלך</div>${weekChart.empty ? '' : '<div class="k" style="margin-top:8px">חשק בשבוע</div>'}${weekChart.html}${weekCopy(wk)}<p class="small">${esc(wk.trend)}${tip ? ' ' + esc(tip.tip) : ''}</p><button class="btn text" data-act="go" data-go="week">כרטיס השבוע</button></div>
     <div style="padding:14px 0;border-bottom:1px solid var(--c-line)"><div class="h2" style="font-size:15px">מצב רוח וחשק · 14 יום</div><div style="margin-top:8px">${chart}</div></div>
@@ -904,6 +904,7 @@ function settings() {
           ${srow('יעד חיסכון', 'על מה חוסכים, ובכמה', goal, 'goal')}
           ${srow('הסיבות שלי', 'מוצגות ברגע קשה, עם התמונה', why, 'why')}
           ${srow('תרגיל הנשימה', 'נפתח בכל נושמים יחד', currentBreath(st).name, 'breaths')}
+          <button class="srow" id="set-replace" data-act="set" data-set="replace"><span class="tx"><span class="t">במקום סיגריה</span><span class="h">פעולות שעוזרות לעבור את החשק</span></span><span class="v">${replaceSettingsValue()}</span>${icon('chevron', 14, 'var(--c-ink-3)')}</button>
         </div>
       </section>
       <section class="set-group">${setHead('bell', 'תזכורות')}

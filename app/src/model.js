@@ -1,5 +1,6 @@
 import { PACK_EST, RYO_EST, ppcOf, uid } from './calc.js';
 import { PRESETS } from './breath.js';
+import { cleanLogs, cleanReplacements } from './replace.js';
 
 export function blank() {
   return {
@@ -41,6 +42,8 @@ export function blank() {
     },
     breaths: [],
     cravings: [],
+    replacements: [],
+    replacementLogs: [],
     checkins: [],
     slips: [],
     attempts: [],
@@ -117,6 +120,8 @@ export function migrate(raw) {
     settings: s,
     breaths,
     cravings: arr(raw.cravings),
+    replacements: cleanReplacements(raw.replacements),
+    replacementLogs: cleanLogs(raw.replacementLogs),
     checkins: arr(raw.checkins),
     slips: arr(raw.slips).map((s) => ({
       id: s?.id || uid(),
